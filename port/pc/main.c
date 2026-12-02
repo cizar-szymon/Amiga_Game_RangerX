@@ -127,6 +127,8 @@ static const char *g_ref_dir = NULL;       /* US_REFSHOTS=katalog: zrzuty wzorco
    25 CRAM, 26 przewinięcie A, 27 przewinięcie B; liczba klatek i pierwsza klatka. */
 static uint32_t g_fx_frames[28], g_fx_first[28];
 static uint32_t g_hint_frames = 0, g_hint_total = 0;
+static uint32_t g_slow_why[6], g_slow_any, g_slow_amiga, g_slow_seg_n, g_stage_frames[64], g_stage_slow[64];
+static int g_slow_prev = -1; static unsigned g_slow_prev_stage = 0xFFFF;
 static uint32_t g_vscol_frames = 0, g_hsmode[4], g_sh_frames = 0, g_h32_frames = 0;
 static uint32_t g_hint_vec_seen[16]; static int g_hint_vec_n = 0;
 
@@ -183,7 +185,7 @@ static void checklines(uint64_t f, int vis)
                 shown++;
                 int miny = 999, maxy = -1, n = 0;
                 for (int i = 0; i < 320 * vis; i++) if (a[i] != (b[i] & 63)) { int yy = i / 320; if (yy < miny) miny = yy; if (yy > maxy) maxy = yy; n++; }
-                printf("[checklines] sprite'y: klatka %llu, %d px, linie %d-%d\n", (unsigned long long)f, n, miny, maxy);
+                printf("[checklines] sprite'y: klatka %llu, %d px, linie %d-%d\n", (unsigned long long)f, n, miny, maxy); { int k = 0; for (int q = 0; q < 320 * vis && k < 4; q++) if (a[q] != (b[q] & 63)) { printf("[checklines]   (%d,%d) szybki %d wzorzec %d\n", q % 320, q / 320, a[q], b[q] & 63); k++; } }
                 if (shown == 1) {
                     md_render_frame_ref(g_dbg_rgb, NULL, g_ls, vis);
                     dump_bmp_rgb("build/cl_ref.bmp", g_dbg_rgb, 320, vis);
@@ -198,6 +200,19 @@ static void checklines(uint64_t f, int vis)
 }
 
 static void hintcheck_compare(uint64_t f, int vis);
+
+/* US_RX_STAGE=n (Ranger X): przy $329E (wczytanie etapu z $FFCC74) wpisz numer etapu n
+   (indeks tablicy $22C0, poziom trudności 0: 0–13). Dalsze etapy idą już normalnie. */
+static int g_rx_stage = -1, g_rx_stage_done = 0;
+static void (*g_prev_insn_cb)(unsigned int pc) = 0;
+static void rx_stage_cb(unsigned int pc)
+{
+    if (pc == 0x329E && !g_rx_stage_done) {
+        md_write16(0xFFCC74, (uint16_t)g_rx_stage); g_rx_stage_done = 1;
+        printf("[stage] etap ustawiony na %d\n", g_rx_stage);
+    }
+    if (g_prev_insn_cb) g_prev_insn_cb(pc);
+}
 
 /* US_CALLERS=0xADR: kto woła procedurę ADR (adres powrotu ze stosu przy wejściu), w oknach
    po 100 klatek – rozpoznanie ekranu po miejscu czekania na klatkę (Ranger X: $B532). */
@@ -280,6 +295,23 @@ static void frame_end_hook(uint64_t f, int vis)
         }
     }
     g_hint_cnt_frame = 0;
+    {   /* droga wzorcowa szybkiego renderera: powód, odcinki klatek, numer etapu $FFCC74 (Ranger X) */
+        int why = md_lines_slow_reason(g_ls, vis);
+        int why_am = why & ~MD_SLOW_LINES;           /* Amiga: stan linii z jednej chwili */
+        unsigned stage = md_read16(0xFFCC74);
+        g_stage_frames[stage & 63]++;
+        if (why_am) g_stage_slow[stage & 63]++;
+        for (int b = 0; b < 6; b++) if (why & (1 << b)) g_slow_why[b]++;
+        if (why) g_slow_any++;
+        if (why_am) g_slow_amiga++;
+        if (why_am != g_slow_prev || stage != g_slow_prev_stage) {
+            if (g_slow_seg_n < 400)
+                printf("[slow] od klatki %llu: powód %02X (Amiga %02X) etap %u R1=%02X R11=%02X R12=%02X R17=%02X\n",
+                       (unsigned long long)f, why, why_am, stage, l0->regs[1], l0->regs[11], l0->regs[12], l0->regs[17]);
+            g_slow_seg_n++;
+            g_slow_prev = why_am; g_slow_prev_stage = stage;
+        }
+    }
     if (l0->regs[11] & 4) g_vscol_frames++;
     g_hsmode[l0->regs[11] & 3]++;
     if (l0->regs[12] & 8) g_sh_frames++;
@@ -395,6 +427,10 @@ static void fx_report(void)
     { extern uint32_t md_dma_fills; printf("[vdp] wypełnień VRAM przez DMA: %u\n", md_dma_fills); }
     if (g_cl_frames) printf("[checklines] linii z maskowaniem sprite'ów (X = 0): %u\n", md_ref_masked_lines);
     if (g_cl_frames) printf("[checklines] klatek %u, bez sprite'ow: różnych pikseli %llu / %llu w %u klatkach (pierwsza %d); ze sprite'ami: %llu; szybkie/wzorcowe klatki %u/%u\n", g_cl_frames, (unsigned long long)g_cl_diff_planes, (unsigned long long)g_cl_px, g_cl_bad, (int)g_cl_first, (unsigned long long)g_cl_diff_spr, md_stat_lines_fast, md_stat_lines_slow);
+    printf("[slow] klatek z cieniem szybką drogą (render): %u\n", md_stat_sh_fast);
+    printf("[slow] klatek drogą wzorcową: %u (na Amidze %u); powody: linie %u, H32+okno %u, VS co 2 kol. %u, cień %u, obraz wył. %u, okno w kol. %u\n",
+           g_slow_any, g_slow_amiga, g_slow_why[0], g_slow_why[1], g_slow_why[2], g_slow_why[3], g_slow_why[4], g_slow_why[5]);
+    for (int k = 0; k < 64; k++) if (g_stage_frames[k]) printf("[slow] etap %2d: klatek %u, wzorcowych (Amiga) %u\n", k, g_stage_frames[k], g_stage_slow[k]);
     printf("[fx] efekty w trakcie klatki (klatek, pierwsza):");
     for (int k = 0; k < 28; k++) if (g_fx_frames[k] && !(k >= 19 && k <= 23) && k != 15)
         printf(" %s=%u@%u", nm[k], g_fx_frames[k], g_fx_first[k]);
@@ -749,6 +785,8 @@ int main(int argc, char **argv)
     if (getenv("US_HINTCHECK")) md_insn_cb = hintcheck_cb;
     if (getenv("US_SNDCMD")) { g_sndcmd = atoi(getenv("US_SNDCMD")); md_insn_cb = callers_cb; }
     if (getenv("US_CALLERS")) { g_callers_pc = (uint32_t)strtoul(getenv("US_CALLERS"), NULL, 0); md_insn_cb = callers_cb; }
+    if (getenv("US_SHSLOW")) md_render_shfast = 0;   /* cień drogą wzorcową (porównanie) */
+    if (getenv("US_RX_STAGE")) { g_rx_stage = atoi(getenv("US_RX_STAGE")); g_prev_insn_cb = md_insn_cb; md_insn_cb = rx_stage_cb; }
     { extern int md_ref_nolimits; if (getenv("US_REF_NOLIMITS")) md_ref_nolimits = 1; }
     g_ref_dir = getenv("US_REFSHOTS");
     if (g_ref_dir) { char c[256]; snprintf(c, sizeof c, "cmd /c \"mkdir %s 2>nul\"", g_ref_dir); int rr = system(c); (void)rr; }

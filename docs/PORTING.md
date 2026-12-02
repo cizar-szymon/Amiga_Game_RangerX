@@ -56,11 +56,86 @@ Wektory te same: SSP `$FFFE00`, PC `$20A`, VBlank `$FAE`, HBlank `$FDE` (`RTE`),
 ### Tryby VDP (PC, 9000 klatek)
 - R0 `$04` (HBlank wyłączony), R12 `$81` (H40) w grze; intro w **H32** (3706 klatek).
 - R11: `$03` (przewijanie poziome co linię, 152 klatki), `$02` (**co 8 linii**, 4960 klatek – rozgrywka).
-- Bez cienia / podświetlenia, bez okna (R17/R18 = 0), bez zmian CRAM w trakcie klatki.
+- Bez okna (R17/R18 = 0), bez zmian CRAM w trakcie klatki. Cień / podświetlenie: **w poziomie 1 nie ma, ale
+  poziomy 2, 3 i 5 go używają** (niżej, „Droga wzorcowa – wszystkie etapy”).
 - **R1 zmieniany w trakcie klatki w 353 klatkach** – wyjaśnione (PC `US_R1DIAG=1`, 2.12.2026): w rozgrywce tylko
   **bit 4 (DMA włączone)**, `$64`↔`$74` w liniach 4–30 – gra kończy przesyłanie DMA tuż po początku obrazu. Obraz
   nie jest wyłączany (bit 6 stały), więc bez znaczenia dla renderu. Bit 6 zmienia się tylko w klatkach startu (75–93,
   3717: włączanie ekranu). Model linii dla R1 niepotrzebny.
+
+### Droga wzorcowa – wszystkie etapy (PC, 2.12.2026)
+
+Pytanie koordynatora (Contra 0.04: przewijanie pionowe co 2 kolumny przy pierwszym bossie, cała klatka drogą
+wzorcową, ok. 5 kl./s): które tryby VDP Ranger X wysyłają klatkę drogą wzorcową (`lines_slow`).
+
+Narzędzia (PC): `md_lines_slow_reason()` (`md/vdp_lines.inc`, te same warunki co `md_render_frame_lines`, bez
+rysowania; bity `MD_SLOW_*` w `md.h`), w `US_VDPSTATS=1` odcinki `[slow] od klatki …` i podsumowanie na etap
+(`$FFCC74`); `US_RX_STAGE=n` ustawia etap przy `$329E` (indeks tablicy `$22C0`; poziom trudności z `$FFF080`,
+domyślnie 1: etapy 15–28). Przebieg: `US_NTSC=1`, 9000 klatek na etap, skrypt `walk.txt` bez Startu po 608.
+klatce (inaczej pauza), zrzuty co 300 klatek – każdy etap od wejścia do game over.
+
+| Etap `$FFCC74` | Co to | Klatek wzorcowych (Amiga) | Powód |
+|---|---|---|---|
+| 15 | poziom 1 | 2 | obraz wyłączony |
+| 16 | boss 1 | 49 | obraz wyłączony (przejścia) |
+| **17** | **poziom 2** | **3404 z 8383** | **cień / podświetlenie (R12 = `$89`)** od 1697. klatki (po wstępie 3D) do game over |
+| 18 | boss 2 | ok. 50 | obraz wyłączony |
+| **19** | **poziom 3** | **3106** | **cień / podświetlenie** (R11 = `$03`, R12 = `$89`) od 2103. klatki do game over |
+| 20 | boss 3 | ok. 40 | obraz wyłączony |
+| 21 | poziom 4 | 1 | – |
+| 22 | boss 4 | ok. 50 | obraz wyłączony |
+| **23** | **poziom 5** | **6758** | **cień / podświetlenie** (R12 = `$89`) od 2243. klatki do końca przebiegu |
+| 24 | boss 5 | ok. 50 | obraz wyłączony |
+| 25 | poziom 6 | 1 | – |
+| 26 | boss 6 | ok. 40 | obraz wyłączony |
+| 27 | etap końcowy | ok. 100 | obraz wyłączony |
+| 28 | zakończenie (napisy) | 1 | – |
+
+- **Przewijania pionowego co 2 kolumny (R11 bit 2) Ranger X nie używa** w żadnym etapie; okna w kolumnach ani H32
+  z oknem też nie. Bossowie idą szybką drogą.
+- **Cień / podświetlenie (R12 bit 3) w poziomach 2, 3 i 5 przez całą rozgrywkę** – szybki renderer go nie ma, więc
+  każda klatka tych poziomów idzie drogą wzorcową (na Amidze jak Contra przy bossie: kilka kl./s – nie mierzone).
+  Droga wzorcowa w indeksach i tak gubi cień (`out & 63`), operator-sprite'y `$3E/$3F` dają kolor spod spodu.
+- Obraz wyłączony (R1 bit 6 = 0): ok. 40–150 klatek na etap przy przejściach – bez znaczenia.
+- Na PC dochodzą klatki z R1 zmienianym w trakcie klatki (bit DMA, `MD_SLOW_LINES`); Amiga bierze stan linii
+  z jednej chwili, więc tego nie ma.
+
+### Cień / podświetlenie szybką drogą bez efektu (2.12.2026, decyzja użytkownika: wariant a)
+
+Szybki renderer rysuje klatki z R12 bit 3 tak jak inne: plany i sprite'y bez zmian, **sprite'y-operatory
+(paleta 3, kolory 14 i 15) są przezroczyste** (osobne tablice sprite'ów palety 3 `s_msk_sh3`, `md/vdp_render.c`;
+w `md/vdp_lines.inc` cień nie wysyła już klatki drogą wzorcową). Kolorów cienia nie ma – obraz jak droga wzorcowa
+w indeksach (`& 63`), czyli jak dotąd na Amidze, tylko szybko. Porównanie: PC `US_SHSLOW=1`, Amiga `SHSLOW`
+(cień drogą wzorcową jak przed zmianą). Test na Amidze: `STAGE=n` (etap startowy, tablica `$22B8`, np. 17 = poziom 2).
+
+PC, `US_CHECK_LINES=1` (szybka droga linia po linii a wzorzec w indeksach), 9000 klatek na etap, etapy 15–28:
+
+| Etap | Klatek z cieniem szybką drogą | Różnice bez sprite'ów | Różnice ze sprite'ami |
+|---|---|---|---|
+| poziomy 1, 4, 6, bossowie, etap końcowy | 0 | 0 | 0 |
+| poziom 2 (17) | 6018 | 0 | 2261 px (w całym przebiegu) |
+| poziom 3 (19) | 5932 | 0 | 0 |
+| poziom 5 (23) | 13392 | 0 | 482 px |
+
+Drogą wzorcową na Amidze zostają tylko klatki z wyłączonym obrazem (ok. 40–200 na etap, przejścia).
+
+**Skąd zostają różnice (sprawdzone, PC `US_CL_NOSH`, diagnostyka bez commitu):** w każdym miejscu różnicy
+pierwszy sprite na liście to operator cienia (`$3E`), a pod nim leży inny sprite. W VDP (i we wzorcu) o pikselu
+decyduje pierwszy nieprzezroczysty sprite – operator zasłania dalsze sprite'y i pokazuje plan (cieniowany). Szybka
+droga rysuje sprite'y od końca listy i operator jest w niej tylko przezroczysty, więc dalszy sprite jest widoczny
+(np. poziom 2, linie 222–223 przy prawym brzegu; poziom 5, plamka 2×4 px). To pojedyncze piksele w kilku klatkach;
+dokładna obsługa wymagałaby odtworzenia planu pod operatorem – nie robione.
+
+**Amiga 1 (A1200 + Warp 1260, 060), poziom 2:** `tools/perf_ab.sh 4200 "STAGE=17 SHSLOW" "STAGE=17"` (70 s,
+`rx_walk.txt`, bez dźwięku; od okna 3, czyli ok. 750. tyknięcia, rozgrywka z cieniem):
+
+| Wariant | Logika gry w rozgrywce (% tyknięć) | Wolne CPU w rozgrywce | Render / blit (cały przebieg) | Pominiętych klatek obrazu |
+|---|---|---|---|---|
+| przed (`SHSLOW`, cień drogą wzorcową) | **40–42%** (gra zwolniona do ok. 0,4 tempa) | 0% | 13,9 / 1,5 ms | 1069 z 4200 |
+| po (cień szybką drogą) | **100%** (pełne tempo) | 12–19% | 7,9 / 1,5 ms | 37 z 4200 |
+
+W rozgrywce po zmianie: plan B + A ok. 8 ms, sprite'y + plany wysokie 1,4 ms, blit 1,4 ms na klatkę. Poziomu 5
+na Amidze nie mierzyłem (na PC ten sam mechanizm, 0 klatek drogą wzorcową poza wyłączonym obrazem).
 
 ## Decyzje
 
@@ -226,6 +301,13 @@ czas renderu, kolumny 256–319 tłem, na Amidze obraz na środek (`md_h32_cente
 - Teksty dla graczy (`docs/release/amiga/RangerX*.txt`) i README opisują nowe sterowanie; paczka w `releases/`
   jest jeszcze 0.01 (stare sterowanie) – nowa dopiero z kolejnym numerem wydania.
 - **Kafelek WARP HUB od użytkownika:** `private/RangerX_kafelek.jpeg` (obrazek do katalogu przy publikacji).
+
+## Wydanie 0.04 (2.12.2026)
+
+- Zmiana: cień / podświetlenie szybką drogą bez efektu (sekcja „Cień / podświetlenie szybką drogą”) – poziomy 2, 3, 5
+  w pełnym tempie (Amiga 1, poziom 2: logika gry 40% → 100%).
+- `make_release.sh` → `releases/amiga/RangerX-0.04.zip` (174 KB, 0 plików z bajtami ROM-u), `private/RangerX-0.04-full.zip`
+  (92 MB); GitHub `push_public.sh`, RP4 koordynator.
 
 ## Wydanie 0.03 (2.12.2026)
 

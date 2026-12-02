@@ -165,6 +165,16 @@ void md_hint_frame(md_line_state_t *ls, int vis);
 /* Szybki renderer, droga linia po linii (md/vdp_lines.inc): wynik jak md_render_frame
    (indeksy po md_render_index_lut), 320 × 224; linie >= vis tłem. */
 void md_render_frame_lines(uint8_t *out, const md_line_state_t *ls, int vis);
+/* Powód drogi wzorcowej (0 = szybka), bez rysowania – diagnostyka PC (US_VDPSTATS). */
+#define MD_SLOW_LINES   1   /* rejestry struktury różne między liniami (model linii PC) */
+#define MD_SLOW_H32WIN  2   /* H32 z oknem */
+#define MD_SLOW_VSCOL   4   /* R11 bit 2: przewijanie pionowe co 2 kolumny */
+#define MD_SLOW_SHADOW  8   /* R12 bit 3: cień / podświetlenie */
+#define MD_SLOW_DISPOFF 16  /* R1 bit 6 = 0: obraz wyłączony */
+#define MD_SLOW_WINCOLS 32  /* okno w kolumnach (R17) */
+int md_lines_slow_reason(const md_line_state_t *ls, int vis);
+extern int md_render_shfast;      /* cień / podświetlenie szybką drogą bez efektu (1 = tak) */
+extern uint32_t md_stat_sh_fast;  /* klatek z cieniem narysowanych szybką drogą */
 extern int md_render_h32fast;           /* H32 szybką drogą jako H40 bez okna (domyślnie 1) */
 extern uint32_t md_stat_h32;
 void md_h32_center(uint8_t *out, int vis, uint8_t bgpen);

@@ -74,6 +74,14 @@ static void plane_size(int *w_cells, int *h_cells)
  * Przebudowywane, gdy zmieni się LUT albo kolor tła (rzadko). */
 static uint16_t s_opq[4][256], s_opq_f[4][256];     /* opaque, normal / hflip */
 static uint16_t s_msk_px[4][256], s_msk_px_f[4][256];
+/* Cień / podświetlenie (R12 bit 3) bez efektu (Ranger X poziomy 2, 3, 5; decyzja użytkownika 2.12.2026,
+   wariant a): plany i sprite'y jak zwykle, tylko sprite'y-operatory (paleta 3, kolory 14 i 15) są
+   przezroczyste – tablice sprite'ów palety 3 z tymi kolorami jako 0. Obraz jak droga wzorcowa w indeksach
+   (`& 63`), bez kolorów cienia. md_render_shfast = 0: S/H drogą wzorcową (porównanie). */
+static uint16_t s_msk_sh3[256], s_msk_sh3_f[256];
+static int s_sh = 0;
+int md_render_shfast = 1;
+uint32_t md_stat_sh_fast = 0;
 static uint8_t  s_tab_lut[64];
 static int      s_tab_bg = -1;
 
@@ -105,6 +113,11 @@ static void build_tables(uint8_t bg)
             s_opq_f[pal][b]    = PAIR16(olo, ohi);
             s_msk_px[pal][b]   = PAIR16(chi, clo);
             s_msk_px_f[pal][b] = PAIR16(clo, chi);
+            if (pal == 3) {
+                uint8_t shi = hi >= 14 ? 0 : chi, slo = lo >= 14 ? 0 : clo;
+                s_msk_sh3[b]   = PAIR16(shi, slo);
+                s_msk_sh3_f[b] = PAIR16(slo, shi);
+            }
         }
     }
 }
@@ -706,6 +719,8 @@ static void render_sprites_fast(uint8_t *out, int priority_want)
                 if (nf) md_stat_spr_layer++;
             }
             const uint16_t *t = hflip ? s_msk_px_f[pal] : s_msk_px[pal];
+            if (s_sh && pal == 3) t = hflip ? s_msk_sh3_f : s_msk_sh3;   /* operatory cienia przezroczyste */
+            const int opmax = (s_sh && pal == 3) ? 14 : 16;
             for (int cy = 0; cy < vcells; cy++) {
                 int cell_y = sy + cy * 8;
                 if (cell_y >= cb1 || cell_y + 8 <= cb0) continue;
@@ -737,7 +752,7 @@ static void render_sprites_fast(uint8_t *out, int priority_want)
                                     int px = cell_x + tx;
                                     if (px < 0 || px >= W) continue;
                                     int v = tile_pixel(ti * 32, tx, ty, hflip, vflip);
-                                    if (!v) continue;
+                                    if (!v || v >= opmax) continue;
                                     int hidden = 0;
                                     for (int f = 0; f < nf && !hidden; f++) hidden = spr_pixel_at(fl[f], px, py, lim) != 0;
                                     if (!hidden) line_out[px] = LUT(pal * 16 + v);
@@ -1331,6 +1346,7 @@ void md_render_frame(uint8_t out[320 * 224])
        całą klatkę, więc memset nie jest potrzebny. */
     uint8_t bg = LUT(md.vdp.regs[7] & 0x3F);
     build_tables(bg);
+    s_sh = (md.vdp.regs[12] & 8) != 0;
 
     /* Rozmiar ekranu z reg 12 bit 7 (H40=320, H32=256). Jeśli H32, ograniczmy do 256. */
     /* na razie zakładamy H40 */

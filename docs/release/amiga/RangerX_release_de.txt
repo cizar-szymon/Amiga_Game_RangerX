@@ -5,6 +5,10 @@ Fehler mit F10 (oder Help) im Spiel melden: speichert Spielstand und Bild und
 oeffnet das Berichtsfenster. Die Versionsnummer angeben ("Version RangerX" in
 der Shell).
 
+0.04 (2.12.2026)
+- Level 2, 3 und 5 (mit Schatten- und Lichteffekten) laufen mit voller
+  Geschwindigkeit. Schatten- und Aufhelleffekte werden nicht gezeichnet.
+
 0.03 (2.12.2026)
 - Dauergeraeusche des Spiels (Rauschen, Nachklang von Effekten) enden an
   denselben Stellen wie auf der Konsole.

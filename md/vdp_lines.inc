@@ -533,7 +533,7 @@ static void frame_lines_impl(uint8_t *out, const md_line_state_t *ls, int vis)
 {
     if (vis > H) vis = H;
     const uint8_t *r = ls[0].regs;
-    if (!lines_struct_same(ls, vis) || !(r[12] & 0x81) || (r[11] & 4) || (r[12] & 8) || !(r[1] & 0x40)) {
+    if (!lines_struct_same(ls, vis) || !(r[12] & 0x81) || (r[11] & 4) || ((r[12] & 8) && !md_render_shfast) || !(r[1] & 0x40)) {
         lines_slow(out, ls, vis); return;
     }
     /* rejestry struktury z linii 0 do md.vdp na czas rysowania (win_*, plane_size, sprite'y) */
@@ -542,6 +542,8 @@ static void frame_lines_impl(uint8_t *out, const md_line_state_t *ls, int vis)
     memcpy(md.vdp.regs, r, 24);
     if (win_has_cols()) { memcpy(md.vdp.regs, keep_regs, 24); lines_slow(out, ls, vis); return; }
     md_stat_lines_fast++;
+    s_sh = (r[12] & 8) != 0;
+    if (s_sh) md_stat_sh_fast++;
     if (++s_stamp_id == 0) { memset(s_stamp_a, 0, sizeof s_stamp_a); memset(s_stamp_b, 0, sizeof s_stamp_b); s_stamp_id = 1; }
     uint8_t bg = LUT(r[7] & 0x3F);
     build_tables(bg);
@@ -692,4 +694,26 @@ void md_h32_center(uint8_t *out, int vis, uint8_t bgpen)
         memset(d, bgpen, 32);
         memset(d + 288, bgpen, 32);
     }
+}
+
+/* Powód drogi wzorcowej dla md_render_frame_lines (2.12.2026, Ranger X: które klatki idą wolno):
+   0 = szybka droga; bity MD_SLOW_* (md.h). Te same warunki co md_render_frame_lines /
+   frame_lines_impl, bez rysowania. MD_SLOW_LINES (rejestry różne między liniami) zdarza się tylko
+   z modelem linii na PC – Amiga bierze stan wszystkich linii z jednej chwili. */
+int md_lines_slow_reason(const md_line_state_t *ls, int vis)
+{
+    if (vis > H) vis = H;
+    const uint8_t *r = ls[0].regs;
+    int why = 0, h32 = !(r[12] & 0x81);
+    if (h32 && !(md_render_h32fast && !r[17] && !r[18])) why |= MD_SLOW_H32WIN;
+    if (!lines_struct_same(ls, vis)) why |= MD_SLOW_LINES;
+    if (r[11] & 4)                   why |= MD_SLOW_VSCOL;
+    if ((r[12] & 8) && !md_render_shfast) why |= MD_SLOW_SHADOW;
+    if (!(r[1] & 0x40))              why |= MD_SLOW_DISPOFF;
+    {
+        int pos = (r[17] & 0x1F) * 16, right = r[17] & 0x80;
+        int in0 = right ? (0 >= pos) : (0 < pos), in1 = right ? (W - 1 >= pos) : (W - 1 < pos);
+        if (in0 || in1) why |= MD_SLOW_WINCOLS;
+    }
+    return why;
 }

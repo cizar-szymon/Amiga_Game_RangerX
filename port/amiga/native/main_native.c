@@ -805,6 +805,7 @@ static ap_evt_t g_ap[AP_MAX];
 static int      g_ap_n = 0, g_ap_i = 0;
 static UBYTE    g_ap_pad[8];
 static ULONG    g_autoquit = 0;
+static int      g_stage = -1;   /* opcja testowa STAGE=n: etap startowy (indeks tablicy $22C0, np. 17 = poziom 2) */
 /* AUTOPOKE=tyknięcie:adres:wartość:rozmiar[,...] (hex adres/wartość) – zapis do
    RAM gry, np. numer kampanii $FF10C0 (long, 0 = Hawaii ... 8 = Casino). */
 typedef struct { ULONG f, a, v; int sz; } poke_t;
@@ -2540,6 +2541,8 @@ int main(int argc, char **argv)
         if (strncmp(argv[i], "AUTOPAD=", 8) == 0) autopad_load(argv[i] + 8);
         if (strncmp(argv[i], "AUTOQUIT=", 9) == 0) g_autoquit = (ULONG)atol(argv[i] + 9);
         if (strncmp(argv[i], "AUTOPOKE=", 9) == 0) autopoke_parse(argv[i] + 9);
+        if (strncmp(argv[i], "STAGE=", 6) == 0) g_stage = atoi(argv[i] + 6);
+        if (strcmp(argv[i], "SHSLOW") == 0) md_render_shfast = 0;   /* cień / podświetlenie drogą wzorcową */
         /* sterowanie (okno startowe, docs/LAUNCHER.md) */
         if (strcmp(argv[i], "CONTROL=KEYBOARD") == 0) g_control = CTL_KEYBOARD;
         if (strcmp(argv[i], "CONTROL=JOY1") == 0)     g_control = CTL_JOY2B;   /* 1 przycisk usunięty */
@@ -3074,6 +3077,13 @@ int main(int argc, char **argv)
                 memcpy(p0 + RX_CHK_SITE, c, 4);
                 nlog("[bootstart] patch $%06lX suma ROM-u (bne → nop)\n", (unsigned long)RX_CHK_SITE);
             } else nlog("[bootstart] UWAGA: $%06lX nie jest bne.w $41C\n", (unsigned long)RX_CHK_SITE);
+        }
+        if (g_stage >= 0) {
+            /* STAGE=n (test): etap startowy dla każdego poziomu trudności – tablica $22B8 (4 słowa,
+               indeks $FFF080) daje $FFCC74 przy nowej grze ($3290) */
+            UBYTE *t = rom_base + 0x22B8;
+            for (int k = 0; k < 4; k++) { t[k * 2] = (UBYTE)(g_stage >> 8); t[k * 2 + 1] = (UBYTE)g_stage; }
+            nlog("[bootstart] STAGE=%d (tablica $22B8)\n", g_stage);
         }
         if (g_halwait_on) {
             /* czekanie na klatkę $B538 (28 B) i na linię wiązki $9E9C (16 B), $D638 (14 B)
