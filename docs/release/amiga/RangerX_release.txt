@@ -4,6 +4,10 @@ Ranger X dla Amigi - historia wydan
 Bledy zglaszaj klawiszem F10 (albo Help) w grze: zapisuje stan gry i obraz
 i otwiera okno zgloszenia. Podaj numer wydania ("Version RangerX" w Shellu).
 
+0.03 (2.12.2026)
+- Ciagle dzwieki gry (szum, ogony efektow) milkna w tych samych chwilach
+  co na konsoli.
+
 0.02 (2.12.2026)
 - Okno ustawien pokazuje dzialania gry: strzal w lewo, strzal w prawo,
   bron specjalna, a obok kazdego klawisz albo przycisk joysticka / pada.

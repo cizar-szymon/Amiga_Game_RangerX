@@ -5,6 +5,10 @@ Fehler mit F10 (oder Help) im Spiel melden: speichert Spielstand und Bild und
 oeffnet das Berichtsfenster. Die Versionsnummer angeben ("Version RangerX" in
 der Shell).
 
+0.03 (2.12.2026)
+- Dauergeraeusche des Spiels (Rauschen, Nachklang von Effekten) enden an
+  denselben Stellen wie auf der Konsole.
+
 0.02 (2.12.2026)
 - Das Einstellungsfenster zeigt die Spielaktionen: Schuss nach links,
   Schuss nach rechts, Spezialwaffe, und daneben die Taste oder den Knopf

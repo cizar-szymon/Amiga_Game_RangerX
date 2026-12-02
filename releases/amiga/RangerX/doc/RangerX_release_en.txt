@@ -5,6 +5,10 @@ Report bugs with F10 (or Help) in the game: it saves the game state and the
 picture and opens the report window. Give the release number ("Version
 RangerX" in the Shell).
 
+0.03 (2.12.2026)
+- Continuous game sounds (noise, effect tails) stop at the same moments as
+  on the console.
+
 0.02 (2.12.2026)
 - The settings window shows the game actions: shoot left, shoot right,
   special weapon, and next to each the key or the joystick / pad button.

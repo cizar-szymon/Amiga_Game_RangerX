@@ -346,11 +346,16 @@ void snd_rx_poll(volatile UBYTE *z80)
     snd_konami_last[snd_konami_last_n++ & 15] = b;
     snd_cur_set = 0;
     /* sprawdzone na PC (US_KSEQ, 2.12.2026): $FF z parametrem $00 = cisza od razu (gra wysyła tylko z $00),
-       $83 = cisza od razu, $FD = wyciszanie ok. 3,5 s, $54 = brak słyszalnego skutku */
+       $83 = cisza od razu, $FD = wyciszanie ok. 3,5 s, $54 = koniec zapętlonych efektów (niżej) */
     if (b == 0xFF || b == 0x83) { snd_stat_konami_ctl++; cmd_push(OP_STOPALL, 0, 0, 0); return; }
     if (b == 0xFD) { snd_stat_konami_ctl++; cmd_push(OP_FADE, 0, 0, 0); return; }
     /* $54: koniec zapętlonych efektów ($59 $5C $79 $7F; $55 gaśnie tylko od $FF) – PC 2.12.2026 */
     if (b == 0x54) { snd_stat_konami_ctl++; cmd_push(OP_STOPLOOPFX, 0, 0, 0); return; }
+    /* efekty, które w sterowniku Z80 przerywają pętle (PC, tools/snd_loop_stops.sh, 2.12.2026):
+       ciągły szum $55 gaśnie od $56 (gra: $58BC / $B05C, koniec sekwencji z $591C) i od $2A;
+       ogony $59 / $5C od $2A, $57, $6F. Bez tego szum $55 grał do game over (zgłoszenie użytkownika). */
+    if (b == 0x56 || b == 0x2A) cmd_push(OP_STOP, 0x55, 0, 0);
+    if (b == 0x2A || b == 0x57 || b == 0x6F) { cmd_push(OP_STOP, 0x59, 0, 0); cmd_push(OP_STOP, 0x5C, 0, 0); }
     cmd_push(OP_PLAY, b, 0x7F, 0x100); snd_stat_play++;
 }
 

@@ -152,6 +152,12 @@ czas renderu, kolumny 256–319 tłem, na Amidze obraz na środek (`md_h32_cente
   `$1E636` po `$7F` z `$1E516`). Inny efekt nie przerywa pętli; `$55` gaśnie tylko od `$FF`/`$83`. Do 2.12.2026 Amiga `$54`
   ignorowała i pętle grały do końca poziomu (zgłoszenie użytkownika po grze na Amidze 1). `$59`/`$5C` to uderzenie ok. 1,5 s
   i cichy stały ogon do `$54` – w paczce 4 s z pętlą na ciszy od 3 s (wcześniej 20 s w kółko od początku: uderzenie co 20 s).
+- **Co jeszcze przerywa pętle (PC, `tools/snd_loop_stops.sh` + `.py`, 2.12.2026):** dla pętli L i każdej komendy E
+  używanej w kodzie gry: `FF@0, L@30, E@200`, rozpiętość w klatkach 450–570 wobec samej pętli. **Ciągły szum `$55`
+  gaśnie od `$56`** (gra: `$591C` wysyła `$55` na początku sekwencji, `$58BC` / `$B05C` – `$56` na jej końcu) **i od
+  `$2A`**; ogony `$59` / `$5C` od `$2A`, `$54`, `$57`, `$6F`. Inne komendy pętli nie ruszają. Amiga ignorowała `$56`
+  i szum grał do game over (drugie zgłoszenie użytkownika po grze). Dla `$79` / `$7F` przebieg nie skończył się
+  (Claude Code przerwał go przy braku pamięci na PC, 14 procesów naraz) – do powtórzenia mniejszą liczbą naraz.
 - **Tablice testu dźwięku w ROM-ie:** muzyka `$1322` (`$01–$0E`, `$21–$28`, koniec `$FFFF`; indeks z `$FFF050`,
   wywołanie `$1ADC`), efekty `$1352` (`$41–$82` bez `$54`, `$64`, `$74`, plus `$2A`; indeks `$FFF052`, `$1B9C`).
   Muzyka poziomu: `$3356` bierze numer z nagłówka poziomu (`$38(a6)`).
@@ -220,6 +226,13 @@ czas renderu, kolumny 256–319 tłem, na Amidze obraz na środek (`md_h32_cente
 - Teksty dla graczy (`docs/release/amiga/RangerX*.txt`) i README opisują nowe sterowanie; paczka w `releases/`
   jest jeszcze 0.01 (stare sterowanie) – nowa dopiero z kolejnym numerem wydania.
 - **Kafelek WARP HUB od użytkownika:** `private/RangerX_kafelek.jpeg` (obrazek do katalogu przy publikacji).
+
+## Wydanie 0.03 (2.12.2026)
+
+- Zmiana: `$56` / `$2A` wyłączają szum `$55`, `$2A` / `$57` / `$6F` ogony `$59` / `$5C` (sekcja „Dźwięk”). Gra
+  sprawdzona przez użytkownika na Amidze 2 (`Work:Games/RangerX-test`); pamięć po wyjściu: Chip 0, Fast +1056 B wolnej.
+- `make_release.sh` → `releases/amiga/RangerX-0.03.zip` (173 KB, 0 plików z bajtami ROM-u), `private/RangerX-0.03-full.zip`
+  (92 MB); GitHub `push_public.sh`, RP4 agent WARP HUB.
 
 ## Wydanie 0.02 (2.12.2026): GitHub i RP4
 
