@@ -1,0 +1,23 @@
+Ranger X dla Amigi - historia wydan
+===================================
+
+Bledy zglaszaj klawiszem F10 (albo Help) w grze: zapisuje stan gry i obraz
+i otwiera okno zgloszenia. Podaj numer wydania ("Version RangerX" w Shellu).
+
+0.02 (2.12.2026)
+- Okno ustawien pokazuje dzialania gry: strzal w lewo, strzal w prawo,
+  bron specjalna, a obok kazdego klawisz albo przycisk joysticka / pada.
+  Domyslnie Z strzal w lewo, X strzal w prawo, A bron specjalna.
+- Klawisze, joystick i pad dzialaja tak samo przy kazdym ukladzie
+  przyciskow z gry (OPTIONS > CONTROL, TYPE A - C).
+- Joystick 2-przyciskowy w dwoch ukladach, trzecie dzialanie pod Spacja.
+- Dzwieki ciagle (np. silnik) cichna razem z koncem sceny w grze.
+
+0.01 (2.12.2026) - pierwsza wersja testowa
+- Gra z Mega Drive dziala natywnie na 68060 (karta Warp): intro, tytul,
+  opcje, rozgrywka, CONTINUE, koniec gry.
+- 60 klatek na sekunde w rytmie odswiezania ekranu (NTSC, jak konsola USA).
+- Dzwiek z nagran dzwiekow gry przez Paule albo AHI; muzyka wczytywana
+  przy pierwszym uzyciu utworu.
+- Sterowanie: klawiatura, joystick 2-przyciskowy, pad CD32; okno ustawien.
+- Esc z pytaniem; F10 / Help: zgloszenie bledu w oknie WarpReport na Workbenchu.

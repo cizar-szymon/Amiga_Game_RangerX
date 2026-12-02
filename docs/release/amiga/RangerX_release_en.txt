@@ -1,0 +1,27 @@
+Ranger X for the Amiga - release history
+========================================
+
+Report bugs with F10 (or Help) in the game: it saves the game state and the
+picture and opens the report window. Give the release number ("Version
+RangerX" in the Shell).
+
+0.02 (2.12.2026)
+- The settings window shows the game actions: shoot left, shoot right,
+  special weapon, and next to each the key or the joystick / pad button.
+  Default: Z shoot left, X shoot right, A special weapon.
+- Keys, joystick and pad work the same with every in-game button layout
+  (OPTIONS > CONTROL, TYPE A - C).
+- 2-button joystick in two layouts, the third action on Space.
+- Continuous sounds (e.g. engine) stop together with the end of the game
+  scene.
+
+0.01 (2.12.2026) - first test version
+- The Mega Drive game runs natively on the 68060 (Warp card): intro, title,
+  options, gameplay, CONTINUE, game over.
+- 60 frames per second in step with the screen refresh (NTSC, like the US
+  console).
+- Sound from recordings of the game sounds through Paula or AHI; music is
+  loaded the first time a tune is used.
+- Controls: keyboard, 2-button joystick, CD32 pad; settings window.
+- Esc with a question; F10 / Help: bug report in the WarpReport window on the
+  Workbench.

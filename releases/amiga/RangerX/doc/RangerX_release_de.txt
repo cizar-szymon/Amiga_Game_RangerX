@@ -1,0 +1,28 @@
+Ranger X fuer Amiga - Versionsgeschichte
+========================================
+
+Fehler mit F10 (oder Help) im Spiel melden: speichert Spielstand und Bild und
+oeffnet das Berichtsfenster. Die Versionsnummer angeben ("Version RangerX" in
+der Shell).
+
+0.02 (2.12.2026)
+- Das Einstellungsfenster zeigt die Spielaktionen: Schuss nach links,
+  Schuss nach rechts, Spezialwaffe, und daneben die Taste oder den Knopf
+  von Joystick / Pad. Standard: Z Schuss links, X Schuss rechts,
+  A Spezialwaffe.
+- Tasten, Joystick und Pad wirken bei jeder Knopfbelegung im Spiel gleich
+  (OPTIONS > CONTROL, TYPE A - C).
+- Joystick mit 2 Knoepfen in zwei Belegungen, die dritte Aktion auf der
+  Leertaste.
+- Dauergeraeusche (z. B. Motor) enden zusammen mit der Spielszene.
+
+0.01 (2.12.2026) - erste Testversion
+- Das Mega-Drive-Spiel laeuft nativ auf dem 68060 (Warp-Karte): Intro, Titel,
+  Optionen, Spiel, CONTINUE, Spielende.
+- 60 Bilder pro Sekunde im Takt der Bildwiederholung (NTSC, wie die
+  US-Konsole).
+- Ton aus Aufnahmen der Spielgeraeusche ueber Paula oder AHI; Musik wird beim
+  ersten Gebrauch eines Stuecks geladen.
+- Steuerung: Tastatur, Joystick mit 2 Knoepfen, CD32-Pad; Einstellungsfenster.
+- Esc mit Rueckfrage; F10 / Help: Fehlerbericht im WarpReport-Fenster auf der
+  Workbench.
