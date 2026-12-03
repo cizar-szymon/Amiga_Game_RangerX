@@ -5,6 +5,13 @@ Report bugs with F10 (or Help) in the game: it saves the game state and the
 picture and opens the report window. Give the release number ("Version
 RangerX" in the Shell).
 
+0.05 (3.12.2026)
+- When the graphics card gives a 320x240 screen, the picture is centred
+  with black bars above and below it.
+- The game starts like the console after power-on (full start-up).
+- Sounds and music at the pitch and tempo of the original (full package
+  with recordings).
+
 0.04 (2.12.2026)
 - Stages 2, 3 and 5 (with shadow and light effects) run at full speed.
   Shadow and highlight effects are not drawn.

@@ -126,14 +126,17 @@ static uint32_t ym_acc = 0;    /* cykle Z80 × 1000 do następnej próbki YM */
 /* --- WAV -------------------------------------------------------------- */
 static FILE    *wav = NULL;
 static uint32_t wav_frames = 0;
-#define WAV_RATE 52781
+/* próbka YM = 144 cykle zegara 68k: PAL 7 600 489 / 144 = 52 781 Hz, NTSC 7 670 454 / 144 = 53 267 Hz
+   (BattleTech 3.12.2026, wspólna poprawka portów MD: nagrania NTSC miały w nagłówku 52 781 – o 0,9 % za nisko) */
+#define WAV_RATE (md.ntsc ? 53267u : 52781u)
 
 static void wav_header(FILE *f, uint32_t frames)
 {
     uint32_t data = frames * 4, riff = 36 + data;
+    const uint32_t rate = WAV_RATE;
     uint8_t h[44] = { 'R','I','F','F', riff, riff>>8, riff>>16, riff>>24, 'W','A','V','E',
-        'f','m','t',' ', 16,0,0,0, 1,0, 2,0, WAV_RATE&255, (WAV_RATE>>8)&255, (WAV_RATE>>16)&255, 0,
-        (WAV_RATE*4)&255, ((WAV_RATE*4)>>8)&255, ((WAV_RATE*4)>>16)&255, 0, 4,0, 16,0,
+        'f','m','t',' ', 16,0,0,0, 1,0, 2,0, rate&255, (rate>>8)&255, (rate>>16)&255, 0,
+        (rate*4)&255, ((rate*4)>>8)&255, ((rate*4)>>16)&255, 0, 4,0, 16,0,
         'd','a','t','a', data, data>>8, data>>16, data>>24 };
     fseek(f, 0, SEEK_SET);
     fwrite(h, 1, 44, f);

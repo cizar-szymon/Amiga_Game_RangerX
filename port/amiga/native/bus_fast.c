@@ -33,6 +33,10 @@ volatile ULONG g_fast_fb_count = 0;
 
 static inline int is_md_io(ULONG a)
 {
+    /* Tylko przestrzeń gry: górny bajt $00 albo $FF (adresy 24-bit, np. $FFC00004). Pamięć Fast Amigi
+       (stos gry, $42A4D1D8 na Amidze 1) ma inne górne bajty – bez tego dolne 24 bity $A4D1D8 brały
+       odczyt ze stosu za port Z80/YM (wynik $FF; BattleTech 3.12.2026, wspólna poprawka portów MD). */
+    if ((a >> 24) != 0x00UL && (a >> 24) != 0xFFUL) return 0;
     a &= 0xFFFFFFUL;
     if (a >= 0xA00000UL && a <= 0xAFFFFFUL) {
         if (a <= 0xA01FFFUL && g_us_z80ram) return 0;     /* Z80 RAM = pamięć */

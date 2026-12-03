@@ -137,6 +137,40 @@ dokładna obsługa wymagałaby odtworzenia planu pod operatorem – nie robione.
 W rozgrywce po zmianie: plan B + A ok. 8 ms, sprite'y + plany wysokie 1,4 ms, blit 1,4 ms na klatkę. Poziomu 5
 na Amidze nie mierzyłem (na PC ten sam mechanizm, 0 klatek drogą wzorcową poza wyłączonym obrazem).
 
+### Wspólne poprawki portów MD (3.12.2026, z BattleTech / SoR2; `MegaDrive_PORTING.md` rozdz. 8)
+
+| Punkt | Dotyczy Ranger X? | Zmiana |
+|---|---|---|
+| 1. `is_md_io()` maskował adres do 24 bitów | tak (ten sam `bus_fast.c`) | pierwsza linia: górny bajt adresu `$00` / `$FF`, inaczej pamięć |
+| 2. Ekran RTG niższy niż tryb (pas pod obrazem) | tak (ten sam kod ekranu) | wysokość ekranu z `DTAG_DIMS` trybu (do 224 + 32), obraz na środku, pasy piórem 255 = czarny w `blit_move16` i `WriteChunkyPixels`; okno na Workbenchu bez pasów. H32 (intro) idzie w tej samej klatce 320 (`md_h32_center`), więc bez osobnego przypadku |
+| 3. Rejestry sterujące portów `$A10008–$A1000D` | tak | `$A10009/B/D` = ostatni zapis (po włączeniu 0), `$A10008/A/C` = 0 (`md/md.c`) |
+| 4. `lines_slow` bez `md_render_pk_forget` | **nie** – Ranger X nie ma zachowanego tła w buforze wyjściowym (`pk`); pamięci podręczne planów są osobnymi buforami i aktualizują się z VRAM | – |
+| 5. Nagłówek WAV nagrań 52 781 Hz także w NTSC | tak – nagrania robione z `US_NTSC=1` (dane 53 267 Hz), konwerter brał 52 781 → dźwięki na Amidze o 0,9 % za nisko i za wolno | `md_audio.c`: `WAV_RATE` według `md.ntsc`; istniejące nagrania bez przegrywania: `tools/snd_wav_ntsc_rate.py` (nagłówek 88 plików → 53 267), konwersja od nowa z pętlami z poprzedniej konwersji przeskalowanymi `52781/53267` (`snd_convert_rx.py --loops-from … --loops-scale …`; samo szukanie pętli od nowa dawało inne pętle w 6 utworach). Stare pliki w `private/sounds/old/amiga-52781`. Długości −0,9 %, 121 MB |
+
+Nagrywarka (`US_KREC`, pytanie agenta SoR2 3.12.2026: czy klatka nagrania nie dostaje dodatkowego czasu sterownika 68k):
+Ranger X ma cały sterownik dźwięku na Z80, 68k tylko wpisuje komendę do skrzynki `$1FFF`; `gems_run_frame` liczy dokładnie
+`g_cycles_per_frame` (NTSC 127 841 cykli 68k). Pomiar: `$01`, 20 s (1200 klatek) = 1 065 341 próbek = **887,8 na klatkę**
+(oczekiwane 127 841 / 144 = 887,8; konsola 59,92 Hz: 888,9 – różnica 0,12 %, jak tempo gry na Amidze 60 Hz). Błędu
+tempa jak w SoR2 nie ma, przegrywanie nagrań niepotrzebne – wystarczyła poprawka nagłówka.
+
+Punkt 3 – zimny start: kod startowy `$20A tst.l $A10008 ; bne ; tst.w $A1000C ; bne $296`. Wcześniej `$A10009` = `$40`
+(TH pada) → gra pomijała inicjalizację `$21A–$294` (VDP, Z80, PSG, zerowanie RAM-u). Teraz wykonana (PC, pokrycie
+od `$212`). RAM porównany z MAME 0.289 (`genesis`, bez wejść): klatka 600 – 65 448 z 65 536 bajtów zgodnych (stary
+kod 65 453), klatka 900 – 65 511 w obu; ustawienia (`$FFF080` poziom trudności, `$FFFE07` układ przycisków, `$FFF050/52`)
+takie jak w MAME, w obu wersjach. Gra nie ma ustawień zależnych od tej ścieżki – zmiana bez widocznego skutku.
+
+Amiga 1 (A1200 + Warp 1260, 3.12.2026): tryb RTG „csgfx:320x240 8bit” – ekran 240 linii, obraz na środku, pasy czarne
+(zrzut). 40 s z `rx_walk.txt`: render 9,9 ms, blit 1,6 ms, pominiętych 41, wolne CPU 21%. Wyjście Esc (pytanie, drugie
+Esc). 30 s z `SOUND=` (stare nagrania 52 781 na Amidze): 88 nagrań, 149 zagranych, przerw Pauli 0, mikser 0,31 ms;
+użytkownik potwierdził dźwięk. Pamięć po trzech przebiegach: Chip 0, Fast −8448 B (pliki logu w `RAM:`, usunięte);
+w `Status` brak procesów gry. Sprawdzenie tej różnicy (3.12.2026, Amiga 1, bez WARP HUB i innych programów, bez
+klawiszy – `AUTOQUIT=900`, log w `RAM:` skasowany przed pomiarem): 4 przebiegi (bez dźwięku, z `SOUND=`, bez, z),
+`Avail FLUSH` przed i po każdym – **Chip 0, Fast 0 w każdym**. Gra nie gubi pamięci; wcześniejsze −8448 B to nie gra
+(wtedy na Workbenchu działał WARP HUB użytkownika, a pomiar „przed” był przed pierwszym przebiegiem). Nowych nagrań (53 267) na Amidze jeszcze nie ma – trafią do pełnej paczki przy wydaniu.
+
+Sprawdzenie PC (`US_CHECK_LINES=1`, 6000 klatek, etapy 15, 16, 17, 19, 21, 23, 25, 27): plany 0 różnic; sprite'y
+jak przed zmianą (tylko operatory cienia nad innym sprite'em: poziom 2 2261 px, poziom 5 36 px).
+
 ## Decyzje
 
 - D1 (1.12.2026, użytkownik): **ROM USA, NTSC 60 Hz** – obraz Warpa 1260 (HDMI) jest 60 Hz, więc jak
@@ -301,6 +335,13 @@ czas renderu, kolumny 256–319 tłem, na Amidze obraz na środek (`md_h32_cente
 - Teksty dla graczy (`docs/release/amiga/RangerX*.txt`) i README opisują nowe sterowanie; paczka w `releases/`
   jest jeszcze 0.01 (stare sterowanie) – nowa dopiero z kolejnym numerem wydania.
 - **Kafelek WARP HUB od użytkownika:** `private/RangerX_kafelek.jpeg` (obrazek do katalogu przy publikacji).
+
+## Wydanie 0.05 (3.12.2026)
+
+- Zmiany: wspólne poprawki portów MD (sekcja „Wspólne poprawki portów MD”): `is_md_io` 24 bity, ekran o wysokości trybu RTG
+  z pasami, zimny start (rejestry sterujące portów), nagrania 53 267 Hz (nowa konwersja w pełnej paczce).
+- `make_release.sh` → `releases/amiga/RangerX-0.05.zip` (175 KB, 0 plików z bajtami ROM-u), `private/RangerX-0.05-full.zip`
+  (92 MB, nowe nagrania); GitHub `push_public.sh`, RP4 koordynator.
 
 ## Wydanie 0.04 (2.12.2026)
 

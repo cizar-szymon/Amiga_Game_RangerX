@@ -5,6 +5,13 @@ Fehler mit F10 (oder Help) im Spiel melden: speichert Spielstand und Bild und
 oeffnet das Berichtsfenster. Die Versionsnummer angeben ("Version RangerX" in
 der Shell).
 
+0.05 (3.12.2026)
+- Wenn die Grafikkarte einen 320x240-Bildschirm liefert, ist das Bild
+  mittig, darueber und darunter schwarze Balken.
+- Das Spiel startet wie die Konsole nach dem Einschalten (voller Start).
+- Klaenge und Musik in Tonhoehe und Tempo des Originals (volles Paket mit
+  Aufnahmen).
+
 0.04 (2.12.2026)
 - Level 2, 3 und 5 (mit Schatten- und Lichteffekten) laufen mit voller
   Geschwindigkeit. Schatten- und Aufhelleffekte werden nicht gezeichnet.

@@ -4,6 +4,13 @@ Ranger X dla Amigi - historia wydan
 Bledy zglaszaj klawiszem F10 (albo Help) w grze: zapisuje stan gry i obraz
 i otwiera okno zgloszenia. Podaj numer wydania ("Version RangerX" w Shellu).
 
+0.05 (3.12.2026)
+- Gdy karta graficzna daje ekran 320x240, obraz jest na srodku ekranu,
+  nad nim i pod nim czarne pasy.
+- Gra startuje jak konsola po wlaczeniu (pelne przygotowanie przy starcie).
+- Dzwieki i muzyka w wysokosci i tempie oryginalu (pelna paczka z
+  nagraniami).
+
 0.04 (2.12.2026)
 - Poziomy 2, 3 i 5 (z efektami cienia i swiatla) dzialaja w pelnym tempie.
   Efekty cienia i podswietlenia nie sa rysowane.
