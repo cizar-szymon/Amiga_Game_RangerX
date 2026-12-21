@@ -5,16 +5,16 @@
 is not emulated, only the Mega Drive hardware (the VDP picture chip, the sound, the pads) is replaced
 by Amiga code.
 
-**This is a special port for the Amiga 500 / 1200 / 3000 / 4000 with a Warp accelerator card:
-Warp 560, Warp 1240, Warp 1260, Warp 1260 Extreme or Warp 7060.** It was ported and tested on an
+**This is a special port for the Amiga 500 / 1200 / 3000 / 4000 with a 68060 Warp accelerator card:
+Warp 560, Warp 1260, Warp 1260 Extreme or Warp 7060.** It was ported and tested on an
 A1200 with a Warp 1260 (68060). The Warp's graphics card makes full speed possible: the game runs
 like the American console (NTSC, 60 frames per second) on an RTG screen.
 
 This is a test (beta) version.
 
 - the original game, full speed, on an RTG screen
-- a settings window: Paula or AHI sound, keyboard with changeable keys, 2-button joystick (two layouts,
-  the third action on Space), CD32 pad; next to each game action it shows the key or button
+- a settings window: Paula or AHI sound, USB keyboard with changeable keys, 2-button joystick (two layouts,
+  the third action on Space), CD32 pad (with a picture of its buttons); next to each game action it shows the key or button
 - keys: cursor keys, Z shoot left, X shoot right (the robot turns where it shoots), A special
   weapon (the same with every in-game button layout), Return Start, P pause; Esc asks before quitting
 - **bug reports from the game**: F10 saves a picture and the state of the game and opens the
@@ -30,7 +30,8 @@ double-click **RangerX**. Read [`RangerX_en.txt`](releases/amiga/RangerX/doc/Ran
 [`RangerX_release_en.txt`](releases/amiga/RangerX/doc/RangerX_release_en.txt).
 
 **Requirements:** an Amiga with a 68060 (Warp card), Fast RAM, AmigaOS 3.2, RTG (Picasso96),
-`mmu.library` (MMULib by Thomas Richter). Bug reports need a TCP/IP stack.
+`mmu.library` (MMULib by Thomas Richter); a joystick, a CD32 pad or a keyboard connected through USB (to the
+Warp card) - the Amiga keyboard works badly in games. Bug reports need a TCP/IP stack.
 
 **The ROM is not included.** You need your own dump of the cartridge **Ranger X (USA)**,
 1 048 576 bytes, SHA-1 `2611c818ecb53edc7d561fce1a349acad6abff4a`, as `RangerX/rom/rangerx.md`.

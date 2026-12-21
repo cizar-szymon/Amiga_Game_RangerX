@@ -8,7 +8,7 @@ Warp card: the game's processor is not emulated, the Mega Drive hardware
 cartridge (see Install.txt).
 
 The port is meant for the Amiga 500 / 1200 / 3000 / 4000 with a Warp card
-(Warp 560, 1240, 1260, 1260 Extreme, 7060) and a 68060. Tested on an A1200
+(Warp 560, 1260, 1260 Extreme, 7060) and a 68060. Tested on an A1200
 with a Warp 1260. This is a test version (beta).
 
 
@@ -16,6 +16,8 @@ REQUIREMENTS
 ------------
 - Amiga with a 68060 (Warp card), Fast RAM, AmigaOS 3.2
 - RTG (Picasso96) - the Warp graphics card, preferably a 60 Hz screen (HDMI)
+- joystick, CD32 pad or a keyboard connected through USB (to the Warp card);
+  the Amiga keyboard works badly in games
 - mmu.library (MMULib, Thomas Richter, Aminet: util/libs/MMULib)
 - your own dump of the "Ranger X (USA)" cartridge, 1 MB
 - sound: recordings of the game sounds in the sounds drawer (see
@@ -28,7 +30,7 @@ STARTING
 Double-click "RangerX". A settings window opens:
 
 - Sound: Paula (fastest) or AHI.
-- Controls: keyboard (keys can be changed), 2-button joystick (two layouts,
+- Controls: USB keyboard (keys can be changed), 2-button joystick (two layouts,
   the third action on Space), CD32 pad (buttons can be changed). The window
   shows the key or button next to each action.
 - Play saves the settings and starts the game, the settings window closes.
@@ -61,6 +63,8 @@ Joystick:
 
 CD32 pad: red = shoot left, blue = shoot right, green = special weapon,
 Play = Start, yellow = pause (can be changed in the settings window).
+A picture of the pad with its buttons: the "CD32 pad..." button in the
+settings window or doc/RangerX_pad_en.iff.
 
 
 BUG REPORTS (F10)

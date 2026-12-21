@@ -5,6 +5,22 @@ Fehler mit F10 (oder Help) im Spiel melden: speichert Spielstand und Bild und
 oeffnet das Berichtsfenster. Die Versionsnummer angeben ("Version RangerX" in
 der Shell).
 
+0.06 (21.12.2026) - Stabilitaet und Steuerung
+- Mit zu wenig freiem Fast-RAM (unter 16 MB) sagt das Spiel es in einem
+  Fenster und startet nicht.
+- Bild: auf den Bildschirm kommt immer ein ganzes, fertiges Bild (Figuren
+  und Hintergrund verschwinden oder verrutschen nicht beim Zeichnen).
+- CD32-Pad: das Spiel haelt den Port waehrend des ganzen Spiels im Pad-Modus -
+  alle Tasten des Pads funktionieren bei jedem Start aus dem
+  Einstellungsfenster; eine einzelne Stoerung beim Lesen des Pads schaltet
+  die Pause nicht ein.
+- Stabileres Laufen: das Spielprotokoll und die Ausnahmebehandlung haengen
+  den Amiga nicht auf.
+- Einstellungsfenster: die Taste "CD32 pad..." zeigt ein Bild des Pads mit
+  den Tasten (auch doc/RangerX_pad_en.iff).
+- Tastatur: zum Spielen mit der Tastatur braucht man eine ueber USB (an der
+  Warp-Karte) angeschlossene Tastatur; sonst Joystick oder CD32-Pad.
+
 0.05 (3.12.2026)
 - Wenn die Grafikkarte einen 320x240-Bildschirm liefert, ist das Bild
   mittig, darueber und darunter schwarze Balken.

@@ -419,3 +419,22 @@ Domyślny zostaje (jak w Contrze). W najcięższych oknach rozgrywki (`[rwin]`, 
 8–9 ms, sprite'y + plany wysokie 5–6 ms, blit 1,5 ms – wolne CPU 0%, frameskip pomija ~2% klatek obrazu (134 z 7200),
 logika gry w pełnym tempie. Dalsze możliwości: sprite'y (duże, wiele na linię), praca na VRAM karty
 (PORTING_PLAN faza 4 p. 1), pomiar na Amidze 2.
+
+## Pełne sprawdzenie według poprawek z Gunstar Heroes (21.12.2026, wydanie 0.06 – przygotowane)
+
+Przeniesione poprawki (MegaDrive_PORTING.md 14.1): A1, A2, C1, C2, filtr pada CD32, sprawdzenie pamięci (mem_check z SoR2), trzeci bufor klatki (Gunstar).
+- A1 dziennik odkładany (bufor 64 KB, zapis co 8 tyknięć przez tykacz), A2 osobna etykieta `.Lus_trap_old`
+  w `_us_trap_entry` i zapis pułapek oddanych systemowi (`[trap]` przy wyjściu);
+- C1 okno ustawień nie robi `SJA_Reinitialize` po starcie gry; C2 gra ustawia typ portu ponownie (najwyżej raz
+  na 50 tyknięć); pad CD32: odczyt bez typu pada albo ze wszystkimi 7 przyciskami – przyciski z poprzedniego
+  odczytu, Start i pauza z dwóch odczytów z rzędu; w dzienniku `[pad]` i `[exit] pad CD32`;
+- okno ustawień: „Klawiatura USB” / „USB keyboard”, linia T_NOTE3, przycisk „Pad CD32...” (MultiView,
+  `doc/<P>_pad_<pl|en>.iff`, `tools/make_pad_picture.py`, `docs/pad/pad.html`); `make_release.sh` wymaga
+  obrazków; opisy bez Warp 1240 (gra wymaga 68060), wymaganie klawiatury USB.
+
+Test na Amidze 1 (A1200 + Warp 1260, 21.12.2026), katalog `WorkSD:Games/RangerX-test` (kopia gry + nowe programy):
+start przez AutoPlay, dziennik: `[mem]` w porządku, `[trap] pułapki oddane systemowi: 0`, bez `tykacz FAIL`;
+Ctrl-C kończy grę, różnica `Avail` = rozmiar dziennika w RAM:; okno ustawień mieści się, przycisk „Pad CD32...”
+widoczny. Do zrobienia: test pada CD32 przez użytkownika, potem wydanie (GitHub + pełna paczka na RP4).
+
+Test pada przez użytkownika (21.12.2026): w porządku, wydanie 0.06 zatwierdzone.

@@ -29,11 +29,14 @@ bus_err_asm_entry:
     .globl _us_trap_c
     .globl _g_us_old_trapcode
     .globl _g_us_trap_armed
+| Z Gunstar Heroes 11.12.2026 (MegaDrive_PORTING.md 14.1): skoki „do starego handlera” były `1f`, a pierwsza
+| etykieta `1:` w dół to `rte` w _us_rte_maybe_yield – RTE z numerem pułapki na wierzchu stosu (skok w przypadkowe
+| miejsce, reset). Osobna etykieta i zapis pułapki (_g_us_foreign_*).
 _us_trap_entry:
     tst.l   _g_us_trap_armed
-    beq.s   1f                         | nie w kodzie gry → stary handler
+    beq.w   .Lus_trap_old                  | nie w kodzie gry → stary handler
     cmpi.l  #8,(%sp)
-    bne.s   1f                         | tylko privilege violation; reszta
+    bne.w   .Lus_trap_old                  | tylko privilege violation; reszta
                                        | (w tym trace/bus error używane
                                        | wewnętrznie przez mmu.library) → stary
     movem.l %d0-%d7/%a0-%a6,-(%sp)     | 60 B
@@ -94,8 +97,50 @@ _us_yield_stub:
     movem.l (%sp)+,%d0-%d1/%a0-%a1/%a6
     move.w  (%sp)+,%ccr
     rts
-1:  move.l  _g_us_old_trapcode,-(%sp)
+    .globl _g_us_foreign_n
+    .globl _g_us_foreign_vec
+    .globl _g_us_foreign_pc
+    .globl _g_us_foreign_sr
+    .globl _g_us_foreign_armed
+    .globl _g_us_foreign_regs
+    .globl _g_us_foreign_usp
+    .globl _g_us_foreign_stk
+.Lus_trap_old:
+    tst.l   _g_us_foreign_n                | pierwsza pułapka: rejestry gry, USP i 32 słowa stosu gry
+    bne.s   .Lus_trap_rec_done
+    movem.l %d0-%d7/%a0-%a6,_g_us_foreign_regs
+    move    %usp,%a0
+    move.l  %a0,_g_us_foreign_usp
+    move.l  %a0,%d0
+    btst    #0,%d0
+    bne.s   .Lus_trap_rec_regs             | nieparzysty USP – stosu nie czytamy
+    lea     _g_us_foreign_stk,%a1
+    moveq   #31,%d0
+.Lus_trap_rec_loop:
+    move.l  (%a0)+,(%a1)+
+    dbra    %d0,.Lus_trap_rec_loop
+.Lus_trap_rec_regs:
+    movem.l _g_us_foreign_regs,%d0-%d7/%a0-%a6
+.Lus_trap_rec_done:
+    addq.l  #1,_g_us_foreign_n
+    move.l  (%sp),_g_us_foreign_vec
+    move.l  6(%sp),_g_us_foreign_pc
+    move.w  4(%sp),_g_us_foreign_sr+2
+    move.l  _g_us_trap_armed,_g_us_foreign_armed
+    move.l  _g_us_old_trapcode,-(%sp)
     rts                                | skok do starego handlera, stos jak był
+
+    .data
+    .even
+_g_us_foreign_n:     .long 0
+_g_us_foreign_vec:   .long 0
+_g_us_foreign_pc:    .long 0
+_g_us_foreign_sr:    .long 0
+_g_us_foreign_armed: .long 0
+_g_us_foreign_usp:   .long 0
+_g_us_foreign_regs:  .space 60
+_g_us_foreign_stk:   .space 128
+    .text
 
 | --- void us_call_on_stack(void (*fn)(void), void *stack_top) ---------
 | Przełącza SP na prywatny stos i woła fn. Powrót tylko gdy fn wróci.

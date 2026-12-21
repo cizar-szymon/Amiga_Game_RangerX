@@ -5,6 +5,21 @@ Report bugs with F10 (or Help) in the game: it saves the game state and the
 picture and opens the report window. Give the release number ("Version
 RangerX" in the Shell).
 
+0.06 (21.12.2026) - stability and controls fixes
+- With too little free Fast RAM (under 16 MB) the game says so in a
+  requester and does not start.
+- Picture: the screen always gets a whole, finished frame (characters and
+  background do not vanish or shift while a frame is being drawn).
+- CD32 pad: the game keeps the port in pad mode for the whole game - all pad
+  buttons work at every start from the settings window; a single glitch in
+  reading the pad does not turn the pause on.
+- Steadier work: the game log and the exception handling do not hang the
+  Amiga.
+- Settings window: the "CD32 pad..." button shows a picture of the pad with
+  its buttons (also doc/RangerX_pad_en.iff).
+- Keyboard: to play from the keyboard you need a keyboard connected through
+  USB (to the Warp card); otherwise a joystick or a CD32 pad.
+
 0.05 (3.12.2026)
 - When the graphics card gives a 320x240 screen, the picture is centred
   with black bars above and below it.

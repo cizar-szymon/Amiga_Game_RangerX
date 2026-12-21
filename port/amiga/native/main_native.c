@@ -36,6 +36,8 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include <proto/intuition.h>
+#include <libraries/locale.h>
+#include <proto/locale.h>
 #include <proto/graphics.h>
 #include <libraries/lowlevel.h>
 #include <proto/lowlevel.h>
@@ -57,6 +59,7 @@ static int rx_in_game_wait(void);
 static int rc_in_game(void) { return rx_in_game_wait(); }
 
 static void nlog(const char *fmt, ...);
+static void nlog_flush(void);
 static const char *g_snd_dir = NULL;   /* SOUND=katalog z index.txt i *.snd; brak = cisza */
 static int g_snd_on = 0;
 static volatile int g_snd_out = 0;     /* 0 brak, 1 Paula, 2 AHI */
@@ -88,6 +91,7 @@ struct Library *MMUBase = NULL;   /* publiczna – używana w mmu_setup.c, bus_e
 /* --- bootstart exit (używane przez bus_err.c) --- */
 static jmp_buf g_bootstart_jmp;
 extern volatile ULONG g_us_fault_limit;
+extern volatile ULONG g_us_foreign_n, g_us_foreign_vec, g_us_foreign_pc, g_us_foreign_sr, g_us_foreign_armed;   /* pułapki oddane systemowi */
 extern volatile ULONG g_us_fault_counter;
 extern volatile ULONG g_us_exit_trampoline;
 extern volatile ULONG g_us_exit_fired;
@@ -616,9 +620,10 @@ static ULONG   *g_pal = g_pal_own;
    więc rysujemy w zadaniu gry tuż po handlerze, do jednego z dwóch buforów;
    tykacz (wyższy priorytet, gra go nie przerywa) wysyła ostatni gotowy. */
 /* Wyrównane do 16 B (MOVE16); loader hunków daje tylko 8, więc ręcznie. */
-static uint8_t  g_snap_raw[2 * SCR_W * SCR_H + (MD_LS_MAX + 1) * sizeof(md_line_state_t) + 8192];   /* strony 4 KB: write-through (faza 4): 2 klatki + stany linii */
-static uint8_t *g_snap_idx[2];
-static ULONG   g_snap_pal[2][64];
+static uint8_t  g_snap_raw[3 * SCR_W * SCR_H + (MD_LS_MAX + 1) * sizeof(md_line_state_t) + 8192];   /* strony 4 KB: write-through (faza 4): 2 klatki + stany linii */
+static uint8_t *g_snap_idx[3];
+static volatile int g_snap_shown = -1;   /* bufor, który tykacz pokazuje (trzeci bufor, z Gunstar Heroes 10.12.2026) */
+static ULONG   g_snap_pal[3][64];
 static volatile int   g_snap_ready = -1;
 static volatile ULONG g_snap_seq = 0;
 static int            g_snap_on = 0;          /* okno otwarte i opcja nie wyłączona */
@@ -656,7 +661,10 @@ static void game_render_snapshot(void)
         g_sr_n++;
         g_snap_scroll_prev = sc;
     }
-    int w = (g_snap_ready == 0) ? 1 : 0;
+    /* Bufor ani gotowy, ani pokazywany przez tykacz. Z dwoma buforami druga klatka narysowana między tyknięciami
+       szła do bufora, który tykacz właśnie wysyłał: na ekranie klatka w trakcie renderu (Gunstar 10.12.2026). */
+    int w = 0;
+    while (w == g_snap_ready || w == g_snap_shown) w++;
     struct EClockVal t0, t1;
     if (TimerBase) ReadEClock(&t0);
     /* Contra: paleta z CRAM linii 0 zapisanej przy $468 (logika gry mogła już zmienić
@@ -913,7 +921,10 @@ static UBYTE g_key_action[128];            /* kod klawisza → działanie + 1 */
 static int   g_joyport = 1;
 static int   g_weapon_hud = 0;          /* RoboCop: bez napisów broni Urban Strike */
 static int   g_weapon = 0;                 /* wybrana broń dla joysticka: 0 A, 1 B, 2 C */
+static void nlog(const char *fmt, ...);
 static ULONG g_joy_prev = 0;
+static ULONG g_jfix_n; static int g_jfix_wait;              /* port ustawiony ponownie na wybrany typ */
+static ULONG g_jbad_n, g_jheld, g_jpause_n, g_jstart_log;   /* pad CD32: złe odczyty, przyciski trzymane, pauzy */
 /* pad CD32: przycisk (0 czerwony, 1 niebieski, 2 zielony, 3 żółty, 4 Play, 5 L, 6 R)
    dla działań A, B, C, Start, pauza – PADBTN= z okna startowego */
 static UBYTE g_padbtn[5] = { 0, 1, 2, 4, 3 };
@@ -1065,7 +1076,32 @@ static void input_joy(uint8_t *jp)
     memset(jp, 0, 8);
     if (g_control == CTL_KEYBOARD || !LowLevelBase) return;
     ULONG st = ReadJoyPort(g_joyport);
-    ULONG rise = st & ~g_joy_prev;
+    /* Typ portu jest jeden na system: inny program (okno startowe przy zamknięciu, poprzednia gra)
+       może go cofnąć do autosense i pad CD32 czyta się wtedy jak joystick. Gdy odczyt nie ma
+       wybranego typu, ustawiamy port ponownie, najwyżej raz na 50 tyknięć (z Gunstar Heroes / AvPJaguar). */
+    {
+        ULONG want = g_control == CTL_CD32 ? JP_TYPE_GAMECTLR : JP_TYPE_JOYSTK;
+        if ((st & JP_TYPE_MASK) != want) {
+            if (g_jfix_wait == 0) {
+                SetJoyPortAttrs(g_joyport, SJA_Type, g_control == CTL_CD32 ? SJA_TYPE_GAMECTLR : SJA_TYPE_JOYSTK, TAG_DONE);
+                g_jfix_n++;
+                g_jfix_wait = 50;
+            } else g_jfix_wait--;
+        } else g_jfix_wait = 0;
+    }
+    ULONG prev = g_joy_prev;
+    if (g_control == CTL_CD32) {
+        /* Pojedyncze złe odczyty pada (Gunstar 19.12.2026: pauza sama się włączała): odczyt bez typu pada albo ze
+           wszystkimi 7 przyciskami naraz – przyciski jak w poprzednim odczycie (kierunki zostają). */
+        const ULONG allb = JPF_BUTTON_RED | JPF_BUTTON_BLUE | JPF_BUTTON_GREEN | JPF_BUTTON_YELLOW |
+                           JPF_BUTTON_PLAY | JPF_BUTTON_REVERSE | JPF_BUTTON_FORWARD;
+        ULONG ty = st & JP_TYPE_MASK;
+        if ((ty != JP_TYPE_GAMECTLR && ty != JP_TYPE_NOTAVAIL) || (st & allb) == allb) {
+            g_jbad_n++;
+            st = (st & ~(allb | JP_TYPE_MASK)) | (prev & allb) | JP_TYPE_GAMECTLR;
+        }
+    }
+    ULONG rise = st & ~prev;
     g_joy_prev = st;
     if ((st & JP_TYPE_MASK) == JP_TYPE_NOTAVAIL) return;
     jp[0] = (st & JPF_JOY_UP) != 0;   jp[1] = (st & JPF_JOY_DOWN) != 0;
@@ -1119,8 +1155,20 @@ static void input_joy(uint8_t *jp)
     case CTL_JOY2B: if (red) jp[4] = 1; if (blue) jp[6] = 1; break;  /* 1 lewo, 2 broń (Spacja prawo) */
     case CTL_JOY2A: if (red) jp[4] = 1; if (blue) jp[5] = 1; break;  /* 1 lewo, 2 prawo (Spacja broń) */
     case CTL_CD32:
-        for (int k = 0; k < 4; k++) jp[4 + k] = (st & g_padbit[g_padbtn[k]]) != 0;   /* A, B, C, Start */
-        if (rise & g_padbit[g_padbtn[4]]) { g_paused ^= 1; snd_paused = g_paused; }  /* pauza */
+        for (int k = 0; k < 3; k++) jp[4 + k] = (st & g_padbit[g_padbtn[k]]) != 0;   /* A, B, C */
+        {   /* Start i pauza: przycisk liczy się, gdy jest wciśnięty w dwóch odczytach z rzędu (jedna klatka
+               opóźnienia) – pojedynczy zły odczyt pauzy nie włączy (z Gunstar Heroes 19.12.2026). */
+            ULONG held = st & prev;
+            jp[7] = (held & g_padbit[g_padbtn[3]]) != 0;
+            ULONG hrise = held & ~g_jheld;
+            g_jheld = held;
+            if (hrise & g_padbit[g_padbtn[4]]) { g_paused ^= 1; snd_paused = g_paused; g_jpause_n++;   /* pauza */
+                nlog("[pad] pauza z pada: %s, tyknięcie %lu, odczyt %08lX\n", g_paused ? "włączona" : "wyłączona",
+                     (unsigned long)g_tick_count, (unsigned long)st); }
+            if ((held & ~g_jstart_log) & g_padbit[g_padbtn[3]])
+                nlog("[pad] Start z pada, tyknięcie %lu, odczyt %08lX\n", (unsigned long)g_tick_count, (unsigned long)st);
+            g_jstart_log = held;
+        }
         break;
     }
 }
@@ -1729,6 +1777,7 @@ static void tick_frame(struct Window *w, uint8_t *pad)
     if (g_snap_on && g_snap_seq != last_seq && g_snap_ready >= 0) {
         /* migawka z zadania gry (po handlerze VBlank) – spójny stan klatki */
         int r = g_snap_ready;
+        g_snap_shown = r;
         last_seq = g_snap_seq;
         g_snap_last_tick = g_tick_count;
         g_pal = g_snap_pal[r];
@@ -2167,6 +2216,7 @@ static void tick_entry(void)
         g_tick_count++;
         snd_now_tick = g_tick_count;
         if (g_hb_path && (g_tick_count % g_hb_every) == 0) tick_heartbeat();
+        if ((g_tick_count & 7) == 0) nlog_flush();   /* dziennik zadania gry (nlog odkładany) */
         if ((g_tick_count % 250) == 0) {             /* co 5 s: wolne CPU w oknie */
             ULONG c = g_idle_count, d = c - g_idle_win_last;
             g_idle_win_last = c;
@@ -2245,10 +2295,45 @@ static void tick_entry(void)
 
 /* Prostego logu do RAM:rangerx_native.log – tak jak w main_amiga.c */
 static FILE *g_log = NULL;
+/* Dziennik odkładany (z Gunstar Heroes 11.12.2026, MegaDrive_PORTING.md 14.1): gdy działa tykacz, nlog nie pisze
+   do pliku, tylko do bufora w pamięci, a do pliku zapisuje go tykacz (osobny proces, własny pr_MsgPort). Zadanie
+   gry pisząc samo mogło dostać wyjątek VBlank w środku DOS Write – drugi Write na tym samym pr_MsgPort, alert
+   AN_AsyncPkt ($87000004) pod ekranem gry albo reset Amigi. */
+#define LOGRING 65536
+static char g_lring[LOGRING];
+static volatile ULONG g_lr_w = 0, g_lr_r = 0, g_lr_lost = 0;
+static volatile int g_log_defer = 0;
+static void nlog_flush(void)
+{
+    if (!g_log) return;
+    ULONG w = g_lr_w, r = g_lr_r;
+    if (w == r) return;
+    while (r != w) {
+        ULONG o = r % LOGRING, len = w - r;
+        if (len > LOGRING - o) len = LOGRING - o;
+        fwrite(g_lring + o, 1, len, g_log);
+        r += len;
+    }
+    g_lr_r = r;
+    fflush(g_log);
+}
 static void nlog(const char *fmt, ...)
 {
     if (!g_log) return;
     va_list a; va_start(a, fmt);
+    if (g_log_defer) {
+        char tmp[400];
+        int k = vsnprintf(tmp, sizeof tmp, fmt, a);
+        va_end(a);
+        if (k <= 0) return;
+        if (k > (int)sizeof tmp - 1) k = sizeof tmp - 1;
+        Forbid();
+        ULONG w = g_lr_w;
+        if (w + (ULONG)k - g_lr_r > LOGRING) g_lr_lost++;
+        else { for (int i = 0; i < k; i++) g_lring[(w + i) % LOGRING] = tmp[i]; g_lr_w = w + k; }
+        Permit();
+        return;
+    }
     vfprintf(g_log, fmt, a);
     va_end(a);
     fflush(g_log);
@@ -2394,6 +2479,7 @@ static int wd_timer_start(ULONG ms)
             SetExcept(g_vb_mask, g_vb_mask);
             g_tick_quit = 0; g_tick_done = 0; g_tick_count = 0;
             g_disp_ready = 0;
+            g_log_defer = 1;                       /* od teraz dziennik zapisuje tykacz (nlog_flush) */
             if (CreateNewProcTags(NP_Entry, (ULONG)tick_entry, NP_Name, (ULONG)"rangerx-vblank",
                                   NP_StackSize, 32000, NP_Priority, 1, TAG_DONE)) {
                 /* gra startuje dopiero po pomiarze ekranu (PAL/NTSC czytany przy starcie) */
@@ -2406,7 +2492,7 @@ static int wd_timer_start(ULONG ms)
                 nlog("[vb] tykacz co %lu us, sygnał %d → handler $%08lX\n",
                      (unsigned long)g_vb_period_us, (int)g_vb_sig, (unsigned long)g_vb_handler);
             }
-            else { nlog("[vb] tykacz FAIL\n"); g_tick_done = 1; g_disp_ready = 1; }
+            else { g_log_defer = 0; nlog("[vb] tykacz FAIL\n"); g_tick_done = 1; g_disp_ready = 1; }
         } else {
             nlog("[vb] AllocSignal FAIL\n");
         }
@@ -2423,6 +2509,8 @@ static void wd_timer_stop(void)
         SetExcept(0, g_vb_mask);
         g_tick_quit = 1;
         for (int i = 0; i < 100 && !g_tick_done; i++) Delay(1);
+        g_log_defer = 0; nlog_flush();             /* tykacz skończony: reszta bufora i dalej zapis wprost */
+        if (g_lr_lost) nlog("[log] utracone wpisy (pełny bufor): %lu\n", (unsigned long)g_lr_lost);
         SetSignal(0, g_vb_mask);
         FreeSignal(g_vb_sig); g_vb_sig = -1; g_vb_mask = 0; g_game_task = NULL;
         if (g_wake_sig >= 0) { SetSignal(0, g_wake_mask); FreeSignal(g_wake_sig); g_wake_sig = -1; g_wake_mask = 0; }
@@ -2438,6 +2526,69 @@ static void wd_timer_stop(void)
     if (g_wd_req)  { DeleteIORequest((struct IORequest *)g_wd_req); g_wd_req = NULL; }
     if (g_wd_port) { DeleteMsgPort(g_wd_port); g_wd_port = NULL; }
     nlog("[wd] timer zatrzymany, wyjątek odpięty\n");
+}
+
+/* -------------------------------------------- pamięć przed startem */
+
+#define MEM_NEED_KB    (16UL * 1024UL)             /* wolnej pamięci Fast razem */
+#define MEM_BLOCK_KB   (4UL * 1024UL)              /* największy blok (ROM 2 MB + strona, bufory) */
+#define MEM_MUSIC_KB   (32UL * 1024UL)             /* z dźwiękiem: efekty 15,4 MB + dwa utwory do 5 MB (BattleTech) */
+/* 1 = można grać; 0 = za mało pamięci: komunikat (okno na Workbenchu, język z locale.library:
+   polski / deutsch / reszta angielski) i czyste wyjście – przed jakąkolwiek alokacją gry. */
+static int mem_check(int argc, char **argv)
+{
+    ULONG freek = AvailMem(MEMF_FAST) >> 10, bigk = AvailMem(MEMF_FAST | MEMF_LARGEST) >> 10;
+    for (int i = 2; i < argc; i++)
+        if (strncmp(argv[i], "MEMTEST=", 8) == 0) { freek = (ULONG)atol(argv[i] + 8); if (bigk > freek) bigk = freek; }
+    nlog("[mem] wolne Fast %lu KB, największy blok %lu KB (potrzeba %lu / %lu KB)\n",
+         (unsigned long)freek, (unsigned long)bigk, (unsigned long)MEM_NEED_KB, (unsigned long)MEM_BLOCK_KB);
+    if (freek >= MEM_NEED_KB && bigk >= MEM_BLOCK_KB) return 1;
+
+    int lang = 0;                                  /* 0 EN, 1 PL, 2 DE */
+    struct Library *lb = OpenLibrary("locale.library", 38);
+    if (lb) {
+        struct Library *LocaleBase = lb;
+        struct Locale *loc = OpenLocale(NULL);
+        if (loc) {
+            const char *n = (const char *)loc->loc_LanguageName;
+            if (n && (n[0] | 0x20) == 'p' && (n[1] | 0x20) == 'o') lang = 1;
+            else if (n && (n[0] | 0x20) == 'd' && (n[1] | 0x20) == 'e') lang = 2;
+            CloseLocale(loc);
+        }
+        CloseLibrary(lb);
+    }
+    static const char *const fmt[3] = {
+        "Not enough free memory to start the game.\n\n"
+        "Needed: at least %lu MB of free Fast RAM\n"
+        "(largest block at least %lu MB; with music about %lu MB).\n"
+        "Free now: %lu MB (largest block %lu MB).\n\n"
+        "Close other programs or free the RAM disk and try again.",
+        "Za malo wolnej pamieci, zeby uruchomic gre.\n\n"
+        "Potrzeba: co najmniej %lu MB wolnej pamieci Fast\n"
+        "(najwiekszy blok co najmniej %lu MB; z muzyka ok. %lu MB).\n"
+        "Wolne teraz: %lu MB (najwiekszy blok %lu MB).\n\n"
+        "Zamknij inne programy albo zwolnij RAM: i sprobuj ponownie.",
+        "Nicht genug freier Speicher, um das Spiel zu starten.\n\n"
+        "Benoetigt: mindestens %lu MB freies Fast-RAM\n"
+        "(groesster Block mindestens %lu MB; mit Musik etwa %lu MB).\n"
+        "Jetzt frei: %lu MB (groesster Block %lu MB).\n\n"
+        "Andere Programme schliessen oder RAM: leeren und erneut versuchen." };
+    static const char *const ok[3] = { "OK", "OK", "OK" };
+    char msg[600];
+    snprintf(msg, sizeof msg, fmt[lang], (unsigned long)(MEM_NEED_KB >> 10), (unsigned long)(MEM_BLOCK_KB >> 10),
+             (unsigned long)(MEM_MUSIC_KB >> 10), (unsigned long)(freek >> 10), (unsigned long)(bigk >> 10));
+    nlog("[mem] za mało pamięci – komunikat i wyjście\n");
+    printf("%s\n", msg);
+    struct Library *ib = OpenLibrary("intuition.library", 39);
+    if (ib) {
+        struct IntuitionBase *IntuitionBase = (struct IntuitionBase *)ib;
+        struct EasyStruct es = { sizeof(struct EasyStruct), 0, (UBYTE *)"Ranger X", (UBYTE *)"%s",
+                                 (UBYTE *)ok[lang] };
+        ULONG args[1] = { (ULONG)msg };
+        EasyRequestArgs(NULL, &es, NULL, args);   /* inline z lokalną IntuitionBase (globalna jeszcze NULL) */
+        CloseLibrary(ib);
+    }
+    return 0;
 }
 
 /* -------------------------------------------- alokacja + kopia ROM */
@@ -2637,13 +2788,14 @@ int main(int argc, char **argv)
     }
     if (g_control != CTL_KEYBOARD) {
         LowLevelBase = OpenLibrary("lowlevel.library", 40);
-        if (LowLevelBase && g_control == CTL_CD32)
-            SetJoyPortAttrs(g_joyport, SJA_Type, SJA_TYPE_GAMECTLR, TAG_DONE);
+        if (LowLevelBase)
+            SetJoyPortAttrs(g_joyport, SJA_Type, g_control == CTL_CD32 ? SJA_TYPE_GAMECTLR : SJA_TYPE_JOYSTK, TAG_DONE);
     }
     g_snap_on = g_window_on && !g_snap_disabled;
     g_snap_idx[0] = (uint8_t *)(((ULONG)g_snap_raw + 4095) & ~4095UL);
     g_snap_idx[1] = g_snap_idx[0] + SCR_W * SCR_H;
-    g_ls = (md_line_state_t *)(g_snap_idx[1] + SCR_W * SCR_H);   /* 2 × 71680 B od strony: wyrównane do 16 */
+    g_snap_idx[2] = g_snap_idx[1] + SCR_W * SCR_H;
+    g_ls = (md_line_state_t *)(g_snap_idx[2] + SCR_W * SCR_H);   /* 3 × 71680 B od strony: wyrównane do 16 */
     /* Bufory klatki write-through (faza 4, 1.12.2026): zapis renderu bez odczytu linii przy
        chybieniu (copyback czyta 16 B przed zapisem). renderbench WT: 9,70 → 9,03 ms. Opcja NOWT. */
     {
@@ -2651,7 +2803,7 @@ int main(int argc, char **argv)
         int nowt = 0;
         for (int i = 2; i < argc; i++) if (0 == strcmp(argv[i], "NOWT")) nowt = 1;
         if (!nowt) { g_us_wt_addr = (ULONG)g_snap_idx[0];
-                     g_us_wt_size = (2 * SCR_W * SCR_H + MD_LS_MAX * sizeof(md_line_state_t) + 4095) & ~4095UL; }
+                     g_us_wt_size = (3 * SCR_W * SCR_H + MD_LS_MAX * sizeof(md_line_state_t) + 4095) & ~4095UL; }
     }
     if (!(SysBase->AttnFlags & (AFF_68040 | AFF_68060))) g_move16 = 0;   /* MOVE16 tylko 040/060 */
     g_log = fopen(log_path, "w");
@@ -2659,6 +2811,10 @@ int main(int argc, char **argv)
 
     int rc = 0;
     /* check_mmu_lib ustala g_pagesize – alokacje muszą być po nim. */
+    /* Pamięć przed startem gry (z Streets of Rage 2 0.03 / Gunstar Heroes, MegaDrive_PORTING.md 12): przy ok. 7–8 MB
+       wolnej pamięci Fast gra kończyła się po 1 s albo wywracała cały system (Amiga 1). Próg z zapasem: 16 MB wolnej
+       pamięci Fast, blok co najmniej 4 MB. MEMTEST=<KB>: sprawdzenie liczy tak, jakby wolnych było tyle KB. */
+    if (!mem_check(argc, argv))      { rc = 13; goto out; }
     if (check_mmu_lib())             { rc = 12; goto out; }
     if (load_rom_fastram(argv[1])) { rc = 10; goto out; }
     if (alloc_game_ram())            { rc = 11; goto out; }
@@ -3350,6 +3506,14 @@ int main(int argc, char **argv)
         nlog("[priv] ostatnia: PC=$%08lX op=$%04lX  wirtualne USP=$%08lX SR_hi=$%02X\n",
              (unsigned long)g_priv_last_pc, (unsigned long)g_priv_last_op,
              (unsigned long)g_md_usp, (unsigned)g_md_sr_hi);
+        if (g_jbad_n || g_jpause_n)
+            nlog("[exit] pad CD32: złych odczytów (bez typu pada / wszystkie przyciski) %lu; pauz z pada %lu\n",
+                 (unsigned long)g_jbad_n, (unsigned long)g_jpause_n);
+        if (g_jfix_n)
+            nlog("[exit] joystick / pad CD32: port ustawiony ponownie na wybrany typ %lu razy\n", (unsigned long)g_jfix_n);
+        nlog("[trap] pułapki oddane systemowi: %lu (ostatnia: wektor %lu, PC $%08lX, SR %04lX, w kodzie gry %lu)\n",
+             (unsigned long)g_us_foreign_n, (unsigned long)g_us_foreign_vec, (unsigned long)g_us_foreign_pc,
+             (unsigned long)(g_us_foreign_sr & 0xFFFF), (unsigned long)g_us_foreign_armed);
         nlog("[vb] tyknięć=%lu dostarczone=%lu (+%lu z trapu po IPL) pominięte(IPL)=%lu pominięte(zrzut)=%lu wyjątków=%lu klatek=%lu\n",
              (unsigned long)g_tick_count, (unsigned long)g_vb_delivered,
              (unsigned long)g_vb_delivered_trap,

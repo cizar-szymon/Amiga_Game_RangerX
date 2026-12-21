@@ -7,8 +7,8 @@ karty Warp: procesor gry nie jest emulowany, sprzet Mega Drive (obraz, dzwiek,
 pady) zastapil kod Amigi. Potrzebny jest wlasny zrzut kartridza (patrz
 Install.txt).
 
-Port przeznaczony dla Amigi 500 / 1200 / 3000 / 4000 z karta Warp (Warp 560,
-1240, 1260, 1260 Extreme, 7060) i procesorem 68060. Sprawdzony na A1200
+Port przeznaczony dla Amigi 500 / 1200 / 3000 / 4000 z karta Warp
+(Warp 560, 1260, 1260 Extreme, 7060) i procesorem 68060. Sprawdzony na A1200
 z Warp 1260. To wersja testowa (beta).
 
 
@@ -16,6 +16,8 @@ WYMAGANIA
 ---------
 - Amiga z 68060 (karta Warp), Fast RAM, AmigaOS 3.2
 - RTG (Picasso96) - karta graficzna Warpa, najlepiej ekran 60 Hz (HDMI)
+- joystick, pad CD32 albo klawiatura podlaczona przez USB (do karty Warp);
+  klawiatura Amigi w grach dziala zle
 - mmu.library (MMULib, Thomas Richter, Aminet: util/libs/MMULib)
 - wlasny zrzut kartridza "Ranger X (USA)", 1 MB
 - dzwiek: nagrania dzwiekow gry w szufladzie sounds (patrz Install.txt);
@@ -28,7 +30,7 @@ URUCHOMIENIE
 Kliknij dwa razy "RangerX". Otwiera sie okno ustawien:
 
 - Dzwiek: Paula (najszybsza) albo AHI.
-- Sterowanie: klawiatura (klawisze do zmiany), joystick 2-przyciskowy
+- Sterowanie: klawiatura USB (klawisze do zmiany), joystick 2-przyciskowy
   (dwa uklady, trzecie dzialanie pod Spacja), pad CD32 (przyciski do
   zmiany). Przy kazdym dzialaniu okno pokazuje klawisz albo przycisk.
 - Graj zapisuje ustawienia i uruchamia gre, okno ustawien sie zamyka.
@@ -63,6 +65,8 @@ Joystick:
 
 Pad CD32: czerwony = strzal w lewo, niebieski = strzal w prawo, zielony =
 bron specjalna, Play = Start, zolty = pauza (do zmiany w oknie ustawien).
+Obrazek pada z opisem przyciskow: przycisk "Pad CD32..." w oknie ustawien
+albo doc/RangerX_pad_pl.iff.
 
 
 ZGLASZANIE BLEDOW (F10)

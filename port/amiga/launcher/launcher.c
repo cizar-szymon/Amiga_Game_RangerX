@@ -41,21 +41,25 @@ static const char vers[] __attribute__((used)) = "$VER: RangerX " US_VERSION " (
 /* ------------------------------------------------------------------ teksty */
 enum { T_TITLE, T_SOUND, T_OUTPUT, T_ROTOR, T_ROTOR_NOTE, T_CONTROL, T_DEVICE, T_ACTION, T_KEY,
        T_CHANGE, T_NEXTW, T_PORT, T_HUD, T_PLAY, T_SAVE, T_QUIT, T_PRESS, T_NOTE, T_NOGAME,
-       T_DEFAULT, T_PRESSPAD, T_NOROM, T_COUNT };
+       T_DEFAULT, T_PRESSPAD, T_NOROM, T_NOTE3, T_PADPIC, T_NOPIC, T_COUNT };
 static const char *txt_pl[T_COUNT] = {
     "Ranger X - ustawienia", "Dzwiek", "Wyjscie:", "(nieuzywane)",
     "", "Sterowanie", "Urzadzenie:", "Dzialanie", "Klawisz",
     "Zmien", "", "Port:", "", "Graj", "Zapisz", "Wyjdz",
     "Nacisnij klawisz...", "Dziala przy kazdym ukladzie z OPTIONS > CONTROL.",
     "Nie mozna uruchomic gry (RangerXNative).", "Domyslne", "Nacisnij przycisk...",
-    "Brak ROM-u gry.\nWloz zrzut kartridza Ranger X (USA)\njako rom/rangerx.md (1 MB) - patrz doc/Install.txt." };
+    "Brak ROM-u gry.\nWloz zrzut kartridza Ranger X (USA)\njako rom/rangerx.md (1 MB) - patrz doc/Install.txt." ,
+    "Klawiatura: tylko podlaczona przez USB.", "Pad CD32...",
+    "Brak obrazka pada (doc/RangerX_pad_pl.iff)\nalbo programu SYS:Utilities/MultiView." };
 static const char *txt_en[T_COUNT] = {
     "Ranger X - settings", "Sound", "Output:", "(unused)",
     "", "Controls", "Device:", "Action", "Key",
     "Change", "", "Port:", "", "Play", "Save", "Quit",
     "Press a key...", "Works with any in-game OPTIONS > CONTROL type.",
     "Cannot start the game (RangerXNative).", "Default", "Press a button...",
-    "The game ROM is missing.\nPut your dump of the Ranger X (USA) cartridge\nas rom/rangerx.md (1 MB) - see doc/Install.txt." };
+    "The game ROM is missing.\nPut your dump of the Ranger X (USA) cartridge\nas rom/rangerx.md (1 MB) - see doc/Install.txt." ,
+    "Keyboard: only one connected through USB.", "CD32 pad...",
+    "The pad picture (doc/RangerX_pad_en.iff)\nor SYS:Utilities/MultiView is missing." };
 static const char **T = txt_en;
 
 static const char *act_pl[9] = { "Gora", "Dol", "Lewo", "Prawo", "Strzal w lewo", "Strzal w prawo", "Bron specjalna", "Start", "Pauza" };
@@ -66,9 +70,9 @@ static const char **ACT = act_en;
    broń specjalna), a nie litery pada. Gra przelicza je na A/B/C według układu z OPTIONS > CONTROL
    (bajt $FFFE07), więc działają tak samo przy każdym układzie. Joystick 2-przyciskowy w dwóch
    układach, trzecia funkcja pod Spacją; pole obok działania pokazuje przycisk joysticka. */
-static STRPTR dev_pl[] = { "Klawiatura", "Joystick 2 przyciski (uklad 1)",
+static STRPTR dev_pl[] = { "Klawiatura USB", "Joystick 2 przyciski (uklad 1)",
                            "Joystick 2 przyciski (uklad 2)", "Pad CD32", NULL };
-static STRPTR dev_en[] = { "Keyboard", "2-button joystick (layout 1)",
+static STRPTR dev_en[] = { "USB keyboard", "2-button joystick (layout 1)",
                            "2-button joystick (layout 2)", "CD32 pad", NULL };
 /* przycisk joysticka dla funkcji 4-6 (strzał w lewo, w prawo, broń): 1, 2, Spacja */
 static const UBYTE joy_btn[2][3] = { { 0, 1, 2 },      /* układ 1: 1 = lewo, 2 = prawo, Spacja = broń */
@@ -184,7 +188,7 @@ static const char *keyname(int a)
 }
 
 /* ------------------------------------------------------------------ okno */
-enum { G_OUT = 1, G_ROTOR, G_DEVICE, G_KEY0 = 10, G_CHG0 = 20, G_PORT = 40, G_HUD, G_PLAY, G_SAVE, G_QUIT, G_DEFAULT };
+enum { G_OUT = 1, G_ROTOR, G_DEVICE, G_KEY0 = 10, G_CHG0 = 20, G_PORT = 40, G_HUD, G_PLAY, G_SAVE, G_QUIT, G_DEFAULT, G_PADPIC };
 static struct Screen *scr;
 static APTR vi;
 static struct Gadget *glist, *g_keytxt[10], *g_chg[10], *g_port_g, *g_hud_g;
@@ -312,6 +316,8 @@ static void draw_frames(void)
     Move(rp, 20, sec_y[1] + 8 + rp->TxBaseline);
     Text(rp, T[T_DEVICE], strlen(T[T_DEVICE]));
     Move(rp, 16, sec_y[2] + rp->TxBaseline); Text(rp, T[T_NOTE], strlen(T[T_NOTE]));
+    /* klawiatura Amigi działa w grach źle – tylko klawiatura USB (użytkownik 13.12.2026) */
+    Move(rp, 16, sec_y[2] + rp->TxBaseline + rp->TxHeight + 2); Text(rp, T[T_NOTE3], strlen(T[T_NOTE3]));
 }
 
 static int open_window(void)
@@ -364,10 +370,14 @@ static int open_window(void)
         y += row_h;
     }
     y += 4;
-    ng.ng_LeftEdge = bx; ng.ng_TopEdge = y; ng.ng_Width = bw + 8 + cw; ng.ng_Height = fh + 6;
+    ng.ng_LeftEdge = bx; ng.ng_TopEdge = y; ng.ng_Width = bw; ng.ng_Height = fh + 6;
     ng.ng_GadgetText = (UBYTE *)T[T_PORT]; ng.ng_GadgetID = G_PORT; ng.ng_Flags = PLACETEXT_LEFT;
     g = g_port_g = CreateGadget(CYCLE_KIND, g, &ng, GTCY_Labels, (ULONG)(T == txt_pl ? port_pl : port_en),
                                 GTCY_Active, P.port, TAG_DONE);
+    /* obrazek pada CD32 (MultiView) w istniejącym wierszu – okno nie rośnie (użytkownik 20.12.2026) */
+    ng.ng_LeftEdge = bx + bw + 8; ng.ng_Width = cw;
+    ng.ng_GadgetText = (UBYTE *)T[T_PADPIC]; ng.ng_GadgetID = G_PADPIC; ng.ng_Flags = PLACETEXT_IN;
+    g = CreateGadget(BUTTON_KIND, g, &ng, TAG_DONE);
     y += row_h + 4;
     ng.ng_LeftEdge = lx; ng.ng_TopEdge = y; ng.ng_Width = 26; ng.ng_Height = fh + 4;
     ng.ng_GadgetText = (UBYTE *)T[T_HUD]; ng.ng_GadgetID = G_HUD; ng.ng_Flags = PLACETEXT_RIGHT;
@@ -380,7 +390,7 @@ static int open_window(void)
 
     y += 6;
     sec_y[2] = y;
-    y += fh + 8;
+    y += 2 * fh + 2 + 8;                          /* dwie linie podpowiedzi (T_NOTE, T_NOTE3) */
     int bwid = (win_w - 16 - 2 * 12) / 3;
     const int ids[3] = { G_PLAY, G_SAVE, G_QUIT };
     const int tx[3] = { T_PLAY, T_SAVE, T_QUIT };
@@ -462,8 +472,32 @@ static int run_game(void)
     return 1;
 }
 
+static void show_pad_picture(void)
+{
+    char dir[256] = "", pic[300], cmd[400];
+    BPTR pd = GetProgramDir();
+    if (!pd || !NameFromLock(pd, (STRPTR)dir, sizeof dir - 2)) strcpy(dir, "PROGDIR:");
+    int dl = strlen(dir);
+    if (dl && dir[dl - 1] != ':' && dir[dl - 1] != '/') { dir[dl++] = '/'; dir[dl] = 0; }
+    snprintf(pic, sizeof pic, "%sdoc/RangerX_pad_%s.iff", dir, T == txt_pl ? "pl" : "en");
+    BPTR l = Lock((STRPTR)pic, ACCESS_READ);
+    int ok = l != 0;
+    if (l) UnLock(l);
+    if (ok) {
+        snprintf(cmd, sizeof cmd, "SYS:Utilities/MultiView \"%s\"", pic);
+        BPTR in = Open("NIL:", MODE_OLDFILE), out = Open("NIL:", MODE_NEWFILE);
+        ok = in && out && SystemTags(cmd, SYS_Input, (ULONG)in, SYS_Output, (ULONG)out, SYS_Asynch, TRUE, TAG_DONE) != -1;
+        if (!ok) { if (in) Close(in); if (out) Close(out); }
+    }
+    if (!ok) {
+        struct EasyStruct es = { sizeof(struct EasyStruct), 0, (UBYTE *)"Ranger X", (UBYTE *)T[T_NOPIC], (UBYTE *)"OK" };
+        EasyRequestArgs(win, &es, NULL, NULL);
+    }
+}
+
 int main(void)
 {
+    int game_started = 0;                          /* gra uruchomiona: portów nie oddajemy (niżej) */
     IntuitionBase = (struct IntuitionBase *)OpenLibrary("intuition.library", 39);
     GfxBase = (struct GfxBase *)OpenLibrary("graphics.library", 39);
     GadToolsBase = OpenLibrary("gadtools.library", 39);
@@ -484,7 +518,7 @@ int main(void)
         int done = 0, play = 0;
         /* przełącznik testowy: ENV:RangerXAutoPlay = od razu „Play” (bez zapisu ustawień);
            po teście koniecznie UnSetEnv RangerXAutoPlay */
-        { char ap[8]; if (GetVar((STRPTR)"RangerXAutoPlay", (STRPTR)ap, sizeof ap, GVF_GLOBAL_ONLY) > 0 && run_game() == 1) done = 1; }
+        { char ap[8]; if (GetVar((STRPTR)"RangerXAutoPlay", (STRPTR)ap, sizeof ap, GVF_GLOBAL_ONLY) > 0 && run_game() == 1) done = game_started = 1; }
         while (!done) {
             /* Ctrl-C (AmiAgent stop, Break) zamyka okno jak gadżet zamknięcia */
             ULONG got = Wait((1UL << win->UserPort->mp_SigBit) | SIGBREAKF_CTRL_C);
@@ -556,6 +590,7 @@ int main(void)
                         set_disabled();
                     }
                     else if (id == G_SAVE) prefs_save();
+                    else if (id == G_PADPIC) show_pad_picture();
                     else if (id == G_PLAY) {
                         /* Gra startuje asynchronicznie, a okno startowe się zamyka
                            i program kończy pracę (użytkownik 1.12.2026; zastępuje
@@ -571,7 +606,7 @@ int main(void)
                             break;                            /* gra nie ruszyła – okno zostaje */
                         }
                         /* gra ruszyła: okno startowe się zamyka, program kończy pracę */
-                        done = 1;
+                        done = game_started = 1;
                         break;
                     }
                     else if (id == G_QUIT) done = 1;
@@ -581,6 +616,7 @@ int main(void)
         close_window();
         if (!play) break;
         int r = run_game();
+        if (r == 1) game_started = 1;
         if (r != 1) {
             struct EasyStruct es = { sizeof(struct EasyStruct), 0, (UBYTE *)"Ranger X",
                                      (UBYTE *)T[r == 2 ? T_NOROM : T_NOGAME], (UBYTE *)"OK" };
@@ -590,7 +626,9 @@ int main(void)
 out:
     close_window();
     if (LowLevelBase) {
-        SetJoyPortAttrs(P.port ? 0 : 1, SJA_Reinitialize, TRUE, TAG_DONE);
+        /* Gra uruchomiona (działa dalej sama): ona już ustawiła typ portu; SJA_Reinitialize cofnęłoby pad CD32
+           do autosense („joystick”: tylko czerwony i niebieski) – port oddajemy tylko bez gry (z Gunstar Heroes). */
+        if (!game_started) SetJoyPortAttrs(P.port ? 0 : 1, SJA_Reinitialize, TRUE, TAG_DONE);
         CloseLibrary(LowLevelBase);
     }
     if (LocaleBase) CloseLibrary((struct Library *)LocaleBase);

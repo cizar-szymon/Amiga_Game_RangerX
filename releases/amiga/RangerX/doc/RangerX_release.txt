@@ -4,6 +4,20 @@ Ranger X dla Amigi - historia wydan
 Bledy zglaszaj klawiszem F10 (albo Help) w grze: zapisuje stan gry i obraz
 i otwiera okno zgloszenia. Podaj numer wydania ("Version RangerX" w Shellu).
 
+0.06 (21.12.2026) - poprawki stabilnosci i sterowania
+- Przy za malej ilosci wolnej pamieci Fast (mniej niz 16 MB) gra mowi o tym
+  w okienku i nie startuje.
+- Obraz: na ekran trafia zawsze cala narysowana klatka (postacie i tlo bez
+  znikania i przesuniec w trakcie rysowania).
+- Pad CD32: gra pilnuje trybu pada w porcie przez cala gre - wszystkie
+  przyciski pada dzialaja przy kazdym starcie z okna ustawien; pojedyncze
+  zaklocenia odczytu pada nie wlaczaja pauzy.
+- Stabilniejsza praca: dziennik gry i obsluga wyjatkow nie zawieszaja Amigi.
+- Okno ustawien: przycisk "Pad CD32..." pokazuje obrazek pada z opisem
+  przyciskow (tez doc/RangerX_pad_pl.iff).
+- Klawiatura: do gry z klawiatury potrzebna jest klawiatura podlaczona przez
+  USB (do karty Warp); inaczej joystick albo pad CD32.
+
 0.05 (3.12.2026)
 - Gdy karta graficzna daje ekran 320x240, obraz jest na srodku ekranu,
   nad nim i pod nim czarne pasy.
